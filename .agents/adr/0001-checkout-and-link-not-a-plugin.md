@@ -3,7 +3,7 @@
 The repo layout follows [mattpocock/skills](https://github.com/mattpocock/skills), which is released as a Claude Code plugin through marketplaces. This repo is only for me, so it is installed differently:
 
 ```sh
-git clone <remote> ~/.skills && ~/.skills/scripts/link-skills.sh
+git clone https://github.com/thebighousenl/skills.git ~/.skills && ~/.skills/scripts/link-skills.sh
 ```
 
 - An edit or a `git pull` takes effect immediately. There is no version bump and no reinstall.

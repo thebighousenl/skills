@@ -5,7 +5,7 @@ My personal agent skills for Claude Code.
 ## Install
 
 ```sh
-git clone <remote> ~/.skills
+git clone https://github.com/thebighousenl/skills.git ~/.skills
 ~/.skills/scripts/link-skills.sh
 ```
 

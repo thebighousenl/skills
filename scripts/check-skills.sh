@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Checks the mechanical rules in CLAUDE.md for every skill:
+# frontmatter name equals the folder name, the bucket README lists the skill,
+# and the README's User-/Model-invoked label matches disable-model-invocation.
+set -euo pipefail
+
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
+errors=0
+err() { echo "error: $1" >&2; errors=$((errors + 1)); }
+
+for skill_md in "$REPO"/skills/*/*/SKILL.md; do
+  dir="$(dirname "$skill_md")"
+  name="$(basename "$dir")"
+  bucket="$(basename "$(dirname "$dir")")"
+  readme="$REPO/skills/$bucket/README.md"
+  where="skills/$bucket/$name"
+
+  fm_name="$(awk '/^---$/{n++; next} n==1 && /^name:/{sub(/^name:[ ]*/, ""); gsub(/["'\'']/, ""); print; exit}' "$skill_md")"
+  [ "$fm_name" = "$name" ] || err "$where: frontmatter name '$fm_name' is not the folder name"
+
+  # Label: "User-invoked"/"Model-invoked" on the skill's own line, else the ## heading above it.
+  label="$(awk -v link="](./$name/SKILL.md)" '
+    /^## User-invoked/ {h="user"} /^## Model-invoked/ {h="model"} /^## / && !/-invoked/ {h=""}
+    index($0, link) { if (/User-invoked/) print "user"; else if (/Model-invoked/) print "model"; else print (h == "" ? "none" : h); exit }
+  ' "$readme" 2>/dev/null || true)"
+  [ -n "$label" ] || { err "$where: not listed in skills/$bucket/README.md"; continue; }
+  [ "$bucket" = archive ] && continue
+
+  if grep -q '^disable-model-invocation:[ ]*true' "$skill_md"; then flag=user; else flag=model; fi
+  [ "$label" = none ] && { err "$where: README does not say User-invoked or Model-invoked"; continue; }
+  [ "$label" = "$flag" ] || err "$where: README says $label-invoked, frontmatter says $flag-invoked"
+done
+
+[ "$errors" -eq 0 ] && echo "ok: all skills pass" || exit 1

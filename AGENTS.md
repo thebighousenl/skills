@@ -1,0 +1,24 @@
+This repo is my personal set of agent skills. It is a plain git checkout: `scripts/link-skills.sh` symlinks each skill into `~/.claude/skills`. There is no plugin and no marketplace. [ADR 0001](./.agents/adr/0001-checkout-and-link-not-a-plugin.md) records why.
+
+## Buckets
+
+Skills live in bucket folders under `skills/`:
+
+- `engineering/`: daily code work
+- `productivity/`: daily non-code workflow tools
+- `in-progress/`: drafts I am trying out. Linked, so I can use them.
+- `archive/`: no longer used. Not linked.
+
+A new skill starts in `in-progress/`. It moves to `engineering/` or `productivity/` once I reach for it regularly, and to `archive/` once I stop.
+
+## Rules
+
+- A skill is a folder `skills/<bucket>/<name>/` with a `SKILL.md`. The `name` in its frontmatter equals the folder name.
+- Folder names are unique across all buckets, because linking flattens the buckets into one directory. The link script refuses duplicates.
+- Every skill is either user-invoked or model-invoked. See [.agents/invocation.md](./.agents/invocation.md).
+- A skill that needs another skill says "Call the Skill tool with `<name>`". It never links into another skill's folder. Shared reference files live inside the skill that owns them.
+- Each bucket `README.md` lists every skill in that bucket, one line each, with the name linked to its `SKILL.md`. `engineering/` and `productivity/` group them under **User-invoked** and **Model-invoked**.
+- After you add, rename, move or archive a skill, update the bucket `README.md`s and run `scripts/link-skills.sh`.
+- After you change `scripts/link-skills.sh`, run `scripts/test-link-skills.sh`.
+- Keep skills short. A skill that grows long makes the model's output long too.
+- When a decision about this repo is settled and not obvious, record it as a short ADR in `.agents/adr/`.

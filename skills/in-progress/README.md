@@ -14,6 +14,10 @@ Drafts I am trying out. Linked, so I can use them. They move to `engineering/` o
 - **[review](./review/SKILL.md)**: Review the changes since a fixed point on three axes: Standards, Spec and Correctness. User-invoked.
 - **[issue-tracker](./issue-tracker/SKILL.md)**: How to talk to Jira, GitHub and GitLab for this repo. Model-invoked.
 
+## Session improvement
+
+- **[retro](./retro/SKILL.md)**: Retrospective on a coding session: suggest changes to steering files, checks, tools and skills. User-invoked.
+
 ## Domain language
 
 - **[domain-modeling](./domain-modeling/SKILL.md)**: While designing, challenge terms against `GLOSSARY.md`, write approved entries, and offer ADRs in `docs/adr/`. Model-invoked.

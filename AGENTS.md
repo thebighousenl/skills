@@ -21,4 +21,5 @@ A new skill starts in `in-progress/`. It moves to `engineering/` or `productivit
 - After you add, rename, move or archive a skill, update the bucket `README.md`s and run `scripts/link-skills.sh`.
 - After you change `scripts/link-skills.sh`, run `scripts/test-link-skills.sh`.
 - Keep skills short. A skill that grows long makes the model's output long too.
+- This repo is public. Never write work details into it: no Jira project keys, client names, internal URLs or Cloud IDs. Those belong in each work repo's `CLAUDE.local.md`.
 - When a decision about this repo is settled and not obvious, record it as a short ADR in `.agents/adr/`.

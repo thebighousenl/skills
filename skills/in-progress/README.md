@@ -4,7 +4,7 @@ Drafts I am trying out. Linked, so I can use them. They move to `engineering/` o
 
 ## Spec and ticket flow
 
-`/setup-tracker` (once per repo) → `/to-spec` → commit the spec → `/to-tickets <slug>` → `/implement <ticket or slug>`. See [ADR 0002](../../.agents/adr/0002-specs-in-repo-tickets-in-tracker.md).
+`/setup-tracker` (once per repo) → `/to-spec` → commit the spec → `/to-tickets <slug>` → `/implement <ticket or slug>`. See [ADR 0002](../../docs/adr/0002-specs-in-repo-tickets-in-tracker.md).
 
 - **[setup-tracker](./setup-tracker/SKILL.md)**: Set up this repo's tracker config in `CLAUDE.local.md`. User-invoked.
 - **[to-spec](./to-spec/SKILL.md)**: Turn the conversation into `docs/specs/<slug>/spec.md`. User-invoked.

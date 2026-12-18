@@ -1,4 +1,4 @@
-This repo is my personal set of agent skills. It is a plain git checkout: `scripts/link-skills.sh` symlinks each skill into `~/.claude/skills`. There is no plugin and no marketplace. [ADR 0001](./.agents/adr/0001-checkout-and-link-not-a-plugin.md) records why.
+This repo is my personal set of agent skills. It is a plain git checkout: `scripts/link-skills.sh` symlinks each skill into `~/.claude/skills`. There is no plugin and no marketplace. [ADR 0001](./docs/adr/0001-checkout-and-link-not-a-plugin.md) records why.
 
 ## Buckets
 
@@ -22,4 +22,4 @@ A new skill starts in `in-progress/`. It moves to `engineering/` or `productivit
 - After you change `scripts/link-skills.sh`, run `scripts/test-link-skills.sh`.
 - Keep skills short. A skill that grows long makes the model's output long too.
 - This repo is public. Never write work details into it: no Jira project keys, client names, internal URLs or Cloud IDs. Those belong in each work repo's `CLAUDE.local.md`.
-- When a decision about this repo is settled and not obvious, record it as a short ADR in `.agents/adr/`.
+- When a decision about this repo is settled and not obvious, record it as a short ADR in `docs/adr/`.

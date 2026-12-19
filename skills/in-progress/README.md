@@ -4,9 +4,7 @@ Drafts I am trying out. Linked, so I can use them. They move to `engineering/` o
 
 ## Spec and ticket flow
 
-[`/setup-tracker`](../engineering/setup-tracker/SKILL.md) (once per repo) → `/research` (optional) → `/to-spec` → `review-spec` → commit the spec → `/to-tickets <slug>` → `/implement <ticket or slug>` → [`/review`](../engineering/review/SKILL.md). See [ADR 0002](../../docs/adr/0002-specs-in-repo-tickets-in-tracker.md).
-
-When the ticket already exists: `/ticket-to-spec <key>` → commit the spec → `/implement <key>`, or `/to-tickets <slug>` when it is too big for one run. See [ADR 0003](../../docs/adr/0003-specs-for-existing-tickets.md).
+How these skills chain together, and where to start: [docs/flows.md](../../docs/flows.md).
 
 - **[research](./research/SKILL.md)**: Answer a question from primary sources in a background agent, saved with citations to `<specs>/<slug>/research.md` or `docs/research/`. Model-invoked.
 - **[to-spec](./to-spec/SKILL.md)**: Turn the conversation into `docs/specs/<slug>/spec.md`. User-invoked.

@@ -1,0 +1,22 @@
+# Flows
+
+Chains of skills that hand work to each other. A flow crosses buckets, so it lives here and not in a bucket README. See [ADR 0004](./adr/0004-flows-in-one-file.md).
+
+## New work
+
+Start here when: there is an idea or a problem, but no ticket yet.
+
+[`/setup-tracker`](../skills/engineering/setup-tracker/SKILL.md) (once per repo) → [`research`](../skills/in-progress/research/SKILL.md) (optional) → [`/to-spec`](../skills/in-progress/to-spec/SKILL.md) → [`review-spec`](../skills/in-progress/review-spec/SKILL.md) → commit the spec → [`/to-tickets <slug>`](../skills/in-progress/to-tickets/SKILL.md) → [`/implement <ticket or slug>`](../skills/in-progress/implement/SKILL.md) → [`/review`](../skills/engineering/review/SKILL.md). See [ADR 0002](./adr/0002-specs-in-repo-tickets-in-tracker.md).
+
+## Existing ticket
+
+Start here when: a ticket already exists, but has no spec.
+
+[`/ticket-to-spec <key>`](../skills/in-progress/ticket-to-spec/SKILL.md) → commit the spec → [`/implement <key>`](../skills/in-progress/implement/SKILL.md), or [`/to-tickets <slug>`](../skills/in-progress/to-tickets/SKILL.md) when it is too big for one run. See [ADR 0003](./adr/0003-specs-for-existing-tickets.md).
+
+## Overlaps
+
+Plugin and built-in skills that do a similar job to mine.
+
+- **`/review` vs `/code-review`**: `/review` checks a change against this repo's standards and its spec. `/code-review` hunts for correctness bugs only, without the spec.
+- **`/implement` vs `/ship`**: `/implement` builds one ticket from its spec and opens the PR. `/ship` starts from work already done: it commits, opens the PR and watches it until it is merged.

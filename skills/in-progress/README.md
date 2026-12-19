@@ -19,6 +19,11 @@ When the ticket already exists: `/ticket-to-spec <key>` → commit the spec → 
 
 - **[domain-modeling](./domain-modeling/SKILL.md)**: While designing, challenge terms against `GLOSSARY.md`, write approved entries, and offer ADRs in `docs/adr/`. Model-invoked.
 
+## Stress-testing
+
+- **[grilling](./grilling/SKILL.md)**: Grill an idea, decision or fix in rounds of questions, attacking its assumptions, until we agree. Model-invoked.
+- **[grill-me](./grill-me/SKILL.md)**: `/grill-me <subject>` starts `grilling`. User-invoked.
+
 ## Reply style
 
 - **[concise](./concise/SKILL.md)**: Short, plain replies that point to files instead of pasting them. `/concise` on, `/concise off` off. User-invoked.

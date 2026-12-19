@@ -6,13 +6,13 @@ Chains of skills that hand work to each other. A flow crosses buckets, so it liv
 
 Start here when: there is an idea or a problem, but no ticket yet.
 
-[`/setup-tracker`](../skills/engineering/setup-tracker/SKILL.md) (once per repo) → [`research`](../skills/in-progress/research/SKILL.md) (optional) → [`/to-spec`](../skills/in-progress/to-spec/SKILL.md) → [`review-spec`](../skills/in-progress/review-spec/SKILL.md) → commit the spec → [`/to-tickets <slug>`](../skills/in-progress/to-tickets/SKILL.md) → [`/implement <ticket or slug>`](../skills/in-progress/implement/SKILL.md) → [`/review`](../skills/engineering/review/SKILL.md). See [ADR 0002](./adr/0002-specs-in-repo-tickets-in-tracker.md).
+[`/setup-tracker`](../skills/engineering/setup-tracker/SKILL.md) (once per repo) → [`research`](../skills/engineering/research/SKILL.md) (optional) → [`/to-spec`](../skills/engineering/to-spec/SKILL.md) → [`review-spec`](../skills/engineering/review-spec/SKILL.md) → commit the spec → [`/to-tickets <slug>`](../skills/engineering/to-tickets/SKILL.md) → [`/implement <ticket or slug>`](../skills/engineering/implement/SKILL.md) → [`/review`](../skills/engineering/review/SKILL.md). See [ADR 0002](./adr/0002-specs-in-repo-tickets-in-tracker.md).
 
 ## Existing ticket
 
 Start here when: a ticket already exists, but has no spec.
 
-[`/ticket-to-spec <key>`](../skills/in-progress/ticket-to-spec/SKILL.md) → commit the spec → [`/implement <key>`](../skills/in-progress/implement/SKILL.md), or [`/to-tickets <slug>`](../skills/in-progress/to-tickets/SKILL.md) when it is too big for one run. See [ADR 0003](./adr/0003-specs-for-existing-tickets.md).
+[`/ticket-to-spec <key>`](../skills/engineering/ticket-to-spec/SKILL.md) → commit the spec → [`/implement <key>`](../skills/engineering/implement/SKILL.md), or [`/to-tickets <slug>`](../skills/engineering/to-tickets/SKILL.md) when it is too big for one run. See [ADR 0003](./adr/0003-specs-for-existing-tickets.md).
 
 ## Overlaps
 

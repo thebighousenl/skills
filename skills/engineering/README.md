@@ -1,6 +1,6 @@
 # Engineering
 
-Daily code work.
+Daily code work. How the spec and ticket skills chain together: [docs/flows.md](../../docs/flows.md).
 
 ## User-invoked
 
@@ -9,9 +9,17 @@ Reachable only when I type them (`disable-model-invocation: true`).
 - **[setup-tracker](./setup-tracker/SKILL.md)**: Set up this repo's tracker config in `CLAUDE.local.md`.
 - **[review](./review/SKILL.md)**: Review the changes since a fixed point on three axes: Standards, Spec and Correctness.
 - **[retro](./retro/SKILL.md)**: Retrospective on a coding session: suggest changes to steering files, checks, tools and skills.
+- **[to-spec](./to-spec/SKILL.md)**: Turn the conversation into `docs/specs/<slug>/spec.md`.
+- **[ticket-to-spec](./ticket-to-spec/SKILL.md)**: Turn an existing ticket into a reviewed spec and point the ticket at it.
+- **[to-tickets](./to-tickets/SKILL.md)**: Split a spec into tracker tickets with "blocked by" links, listed in `tickets.md`.
+- **[implement](./implement/SKILL.md)**: Implement one ticket on its own branch and open the MR or PR.
+- **[grill-me](./grill-me/SKILL.md)**: `/grill-me <subject>` starts `grilling`.
 
 ## Model-invoked
 
 Model- or user-reachable.
 
 - **[issue-tracker](./issue-tracker/SKILL.md)**: How to talk to Jira, GitHub and GitLab for this repo.
+- **[research](./research/SKILL.md)**: Answer a question from primary sources in a background agent, saved with citations to `<specs>/<slug>/research.md` or `docs/research/`.
+- **[review-spec](./review-spec/SKILL.md)**: Find the gaps in a spec, ask about them, and fill them in.
+- **[grilling](./grilling/SKILL.md)**: Grill an idea, decision or fix in rounds of questions, attacking its assumptions, until we agree.

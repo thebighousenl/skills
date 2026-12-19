@@ -9,7 +9,9 @@ disable-model-invocation: true
 Argument: $ARGUMENTS
 
 - `off`: concise mode ends. Reply "Concise mode off." and write normally from now on.
-- Anything else, or nothing: concise mode is on until `/concise off` or "normal mode". Reply "Concise mode on." and follow the rules below in every reply.
+- Anything else, or nothing: concise mode is on until `/concise off`. Reply "Concise mode on." and follow the rules below in every reply.
+
+The mode lasts across `/clear` and new sessions until switched: hooks installed by `scripts/setup.sh` remember it.
 
 ## Rules
 

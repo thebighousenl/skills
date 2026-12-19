@@ -12,3 +12,4 @@ jobs:
       - uses: actions/checkout@v4
       - run: scripts/check-skills.sh
       - run: scripts/test-setup.sh
+      - run: scripts/test-concise-hooks.sh

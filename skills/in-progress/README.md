@@ -6,6 +6,10 @@ Drafts I am trying out. Linked, so I can use them. They move to `engineering/` o
 
 - **[wayfinder](./wayfinder/SKILL.md)**: `/wayfinder <idea>` charts an idea too big for one session as a map of decision tickets; `/wayfinder <map>` resolves the next one. Ends in `/to-spec`. User-invoked.
 
+## Building
+
+- **[implement-all](./implement-all/SKILL.md)**: `/implement-all <slug>` builds every ticket of a spec in order, each in a fresh sub-agent, merges each ticket PR into `feature/<slug>` once CI is green, and opens one PR into the default branch. User-invoked.
+
 ## Domain language
 
 - **[domain-modeling](./domain-modeling/SKILL.md)**: While designing, challenge terms against `GLOSSARY.md`, write approved entries, and offer ADRs in `docs/adr/`. Model-invoked.

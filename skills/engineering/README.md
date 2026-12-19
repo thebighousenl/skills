@@ -23,3 +23,4 @@ Model- or user-reachable.
 - **[review](./review/SKILL.md)**: Review the changes since a fixed point on three axes: Standards, Spec and Correctness.
 - **[review-spec](./review-spec/SKILL.md)**: Find the gaps in a spec, ask about them, and fill them in.
 - **[grilling](./grilling/SKILL.md)**: Grill an idea, decision or fix in rounds of questions, attacking its assumptions, until we agree.
+- **[prototype](./prototype/SKILL.md)**: Throwaway prototype that answers one design question: a clickable HTML demo of a state model, or switchable UI variants on a real page.

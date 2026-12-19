@@ -22,6 +22,10 @@ How these skills chain together, and where to start: [docs/flows.md](../../docs/
 - **[grilling](./grilling/SKILL.md)**: Grill an idea, decision or fix in rounds of questions, attacking its assumptions, until we agree. Model-invoked.
 - **[grill-me](./grill-me/SKILL.md)**: `/grill-me <subject>` starts `grilling`. User-invoked.
 
+## Skill help
+
+- **[man](./man/SKILL.md)**: `/man` for an overview of my skills, `/man <skill>` for one skill's card, `/man <question>` for which skill to use when. User-invoked.
+
 ## Reply style
 
 - **[concise](./concise/SKILL.md)**: Short, plain replies that point to files instead of pasting them. `/concise` on, `/concise off` off. User-invoked.

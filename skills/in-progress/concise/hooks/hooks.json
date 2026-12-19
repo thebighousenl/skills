@@ -1,0 +1,8 @@
+{
+  "UserPromptSubmit": [
+    { "hooks": [{ "type": "command", "command": "@SKILLS@/concise/hooks/concise.sh prompt" }] }
+  ],
+  "SessionStart": [
+    { "hooks": [{ "type": "command", "command": "@SKILLS@/concise/hooks/concise.sh session-start" }] }
+  ]
+}

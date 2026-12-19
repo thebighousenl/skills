@@ -122,10 +122,10 @@ if [ "$new" = "$old" ]; then
 else
   [ -L "$SETTINGS" ] && SETTINGS="$(readlink -f "$SETTINGS")"
   mkdir -p "$(dirname "$SETTINGS")"
-  [ -e "$SETTINGS" ] && cp "$SETTINGS" "$SETTINGS.bak"
+  [ -e "$SETTINGS" ] && cp "$SETTINGS" "$SETTINGS.bak" && echo "hooks: previous settings in $SETTINGS.bak"
   tmp="$(mktemp "$SETTINGS.XXXXXX")"
   printf '%s\n' "$new" >"$tmp"
   mv "$tmp" "$SETTINGS"
-  echo "hooks: updated $SETTINGS (backup in $SETTINGS.bak)"
+  echo "hooks: updated $SETTINGS"
 fi
 exit "$skipped"

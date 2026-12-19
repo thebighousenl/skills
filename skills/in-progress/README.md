@@ -28,4 +28,4 @@ How these skills chain together, and where to start: [docs/flows.md](../../docs/
 
 ## Reply style
 
-- **[concise](./concise/SKILL.md)**: Short, plain replies that point to files instead of pasting them. `/concise` on, `/concise off` off. User-invoked.
+- **[concise](./concise/SKILL.md)**: Short, plain replies that point to files instead of pasting them. `/concise` on, `/concise off` off; it lasts across `/clear`. User-invoked.

@@ -40,7 +40,7 @@ From [hooks#hook-locations](https://code.claude.com/docs/en/hooks#hook-locations
 
 ### 4. Persisting on/off state: how ponytail does it
 
-- One hook file registers `SessionStart` with matcher `startup|resume|clear|compact`, plus `UserPromptSubmit`. [claude-codex-hooks.json:3-39](../../../.claude/plugins/cache/ponytail/ponytail/5.3.3/hooks/claude-codex-hooks.json)
+- One hook file registers `SessionStart` with matcher `startup|resume|clear|compact`, plus `UserPromptSubmit`. `claude-codex-hooks.json:3-39`
 - The `UserPromptSubmit` tracker reads `prompt`, matches `/ponytail <level>`, and writes the level to a flag file. On `off` or "normal mode" it deletes the file (`ponytail-mode-tracker.js:47-166`). The docs confirm the hook gets a typed skill command "as you typed it rather than the expanded skill content". [hooks#userpromptsubmit](https://code.claude.com/docs/en/hooks#userpromptsubmit)
 - State is stored per project, not per session: `~/.claude/ponytail-modes/<sha256 of CLAUDE_PROJECT_DIR>`, plus a shared `~/.claude/.ponytail-active` (`ponytail-runtime.js:51-81`). The code says sessions in the same repo share one mode.
 - On SessionStart, ponytail restores the live level **only when `source` is `compact`**. For `startup`, `resume` and `clear`, it uses the configured default level: env var `PONYTAIL_DEFAULT_MODE`, then a config file, then full (`ponytail-activate.js:175-193`, `ponytail-config.js:80-100`). It then prints the ruleset (from its `SKILL.md`) to stdout as context (`ponytail-activate.js:53-61`, `ponytail-runtime.js:160-167`).

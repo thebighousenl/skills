@@ -18,3 +18,7 @@ When the ticket already exists: `/ticket-to-spec <key>` → commit the spec → 
 ## Domain language
 
 - **[domain-modeling](./domain-modeling/SKILL.md)**: While designing, challenge terms against `GLOSSARY.md`, write approved entries, and offer ADRs in `docs/adr/`. Model-invoked.
+
+## Reply style
+
+- **[concise](./concise/SKILL.md)**: Short, plain replies that point to files instead of pasting them. `/concise` on, `/concise off` off. User-invoked.

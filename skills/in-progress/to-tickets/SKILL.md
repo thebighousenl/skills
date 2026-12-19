@@ -12,7 +12,8 @@ Call the Skill tool with "issue-tracker" before the first tracker call, and foll
 
 ## 1. Read
 
-- Read `<specs>/<slug>/spec.md`. If a `tickets.md` already exists, read it and ask whether to add tickets or stop.
+- Read `<specs>/<slug>/spec.md`. If a `tickets.md` already exists, read it. If it lists tickets, ask whether to add tickets or stop.
+- If `tickets.md` has a `Parent: <key>` line, every new ticket is a sub-task (Jira) or sub-issue (GitHub) of that ticket. Skip the epic question.
 - Check that the spec is on the remote: `git log origin/<default branch> -- <specs>/<slug>/spec.md`. If it is not, warn the user that the ticket links will not resolve until it is merged, and ask whether to go on.
 - Explore the code the spec touches, if you have not already.
 
@@ -31,7 +32,7 @@ Ask: is the size right, are the blockers right, should any tickets be merged or 
 
 ## 3. Create
 
-The approved draft is the confirmation for this batch. Create the tickets in blocking order. Each description starts with the spec line from the issue-tracker skill, then says in two to five lines what the ticket delivers. Then add the "blocked by" links.
+The approved draft is the confirmation for this batch. Create the tickets in blocking order, as sub-tasks when there is a parent. Each description starts with the spec line from the issue-tracker skill, then says in two to five lines what the ticket delivers. Then add the "blocked by" links.
 
 ## 4. Write tickets.md
 
@@ -46,4 +47,4 @@ Tracker: <Jira project ABC | GitHub owner/repo>. Order is set by "blocked by" li
 - ABC-123: Basket API (blocked by ABC-122)
 ```
 
-No status in this file: the tracker owns status. Tell the user to commit `tickets.md`.
+With a parent, keep the `Parent: <key>` line under the `Tracker:` line. No status in this file: the tracker owns status. Tell the user to commit `tickets.md`.

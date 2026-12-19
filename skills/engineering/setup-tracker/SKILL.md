@@ -26,6 +26,7 @@ Ask one question at a time. Lead with the answer you found or recommend, so the 
 - Jira only:
   - Project key and Cloud ID.
   - Issue type for tickets, for example Story or Task.
+  - Issue type for sub-tasks (default `Sub-task`).
   - Epics: `ask per ticket`, `fixed <EPIC-KEY>`, or `none`.
   - The link type for blocking (default `Blocks`).
   - The state names for `ready`, `in progress`, `in review` and `done`.
@@ -46,6 +47,7 @@ Tracker: jira
 Cloud ID: <id>
 Project: ABC
 Ticket type: Story
+Sub-task type: Sub-task
 Epics: ask per ticket
 Blocking link: Blocks
 States: ready = "Selected for Development", in progress = "In Progress", in review = "Code Review", done = "Done"

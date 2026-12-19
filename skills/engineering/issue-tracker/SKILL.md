@@ -17,7 +17,7 @@ description: "How to read and write this repo's tickets (Jira or GitHub Issues) 
   Spec: docs/specs/<slug>/spec.md
   <link>
   ```
-  Keep the rest of the description short. The detail lives in the spec.
+  Keep the rest of the description short. The detail lives in the spec. On an existing ticket, prepend the spec line and leave the old description as it is.
 - **No labels.** Never add labels to tickets.
 - **Spec membership** is the spec's `tickets.md`. **Order** is "blocked by" links in the tracker. A ticket is ready when all its blockers are done.
 - Use only the project keys, states and fields in `CLAUDE.local.md`. If one you need is missing, ask the user and offer to add it there.

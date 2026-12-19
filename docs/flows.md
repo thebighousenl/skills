@@ -6,7 +6,7 @@ Chains of skills that hand work to each other. A flow crosses buckets, so it liv
 
 Start here when: there is an idea or a problem, but no ticket yet.
 
-[`/setup-tracker`](../skills/engineering/setup-tracker/SKILL.md) (once per repo) → [`research`](../skills/engineering/research/SKILL.md) (optional) → [`/to-spec`](../skills/engineering/to-spec/SKILL.md) → [`review-spec`](../skills/engineering/review-spec/SKILL.md) → commit the spec → [`/to-tickets <slug>`](../skills/engineering/to-tickets/SKILL.md) → [`/implement <ticket or slug>`](../skills/engineering/implement/SKILL.md) → [`/review`](../skills/engineering/review/SKILL.md). See [ADR 0002](./adr/0002-specs-in-repo-tickets-in-tracker.md).
+[`/setup-tracker`](../skills/engineering/setup-tracker/SKILL.md) (once per repo) → [`research`](../skills/engineering/research/SKILL.md) (optional) → [`/to-spec`](../skills/engineering/to-spec/SKILL.md) → [`review-spec`](../skills/engineering/review-spec/SKILL.md) → commit the spec → [`/to-tickets <slug>`](../skills/engineering/to-tickets/SKILL.md) → [`/implement <ticket or slug>`](../skills/engineering/implement/SKILL.md), which runs [`review`](../skills/engineering/review/SKILL.md) once and fixes its findings before opening the PR. See [ADR 0002](./adr/0002-specs-in-repo-tickets-in-tracker.md).
 
 ## Big idea
 

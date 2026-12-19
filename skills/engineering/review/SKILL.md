@@ -1,7 +1,6 @@
 ---
 name: review
-description: "Review the changes since a fixed point (default: main) on three axes: Standards, Spec and Correctness."
-disable-model-invocation: true
+description: "Review the changes since a fixed point (default: main) on three axes: Standards, Spec and Correctness, with parallel sub-agents. Report only. Use when the user explicitly asks to review a branch or diff, or when another skill calls it. Do not start it on your own after ordinary edits."
 ---
 
 # Review

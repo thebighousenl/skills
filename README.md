@@ -9,7 +9,7 @@ git clone https://github.com/thebighousenl/skills.git ~/.skills
 ~/.skills/scripts/setup.sh
 ```
 
-This links every skill outside `skills/archive/` into `~/.claude/skills`. `git pull` keeps them current. Re-run the script after a skill is added, renamed, moved or archived.
+This links every skill outside `skills/archive/` into `~/.claude/skills`. It also adds the hooks some skills ship to `~/.claude/settings.json`, and needs `jq`, which macOS ships. `git pull` keeps them current. Re-run the script after a skill is added, renamed, moved or archived.
 
 ## Skills
 

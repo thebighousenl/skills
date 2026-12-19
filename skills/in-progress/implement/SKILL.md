@@ -19,8 +19,9 @@ If the ticket still has open blockers, say which, and ask before you go on.
 
 ## 2. Start
 
-- Propose moving the ticket to `in progress` (Jira) or assigning it (GitHub), and do it after a yes.
+- Jira: propose moving the ticket to `in progress`, and do it after a yes. GitHub: skip this, the open PR shows the state.
 - Update the default branch and create the ticket's branch from it, named as the issue-tracker skill says.
+- If `<specs>/<slug>/tickets.md` is uncommitted, commit it first on the ticket branch.
 
 ## 3. Build
 
@@ -31,7 +32,7 @@ If the ticket still has open blockers, say which, and ask before you go on.
 ## 4. Hand over
 
 - Push the branch, and open the MR or PR as the issue-tracker skill says.
-- Propose moving the ticket to `in review`, and do it after a yes.
+- Jira: propose moving the ticket to `in review`, and do it after a yes.
 - Report: the MR or PR link, what changed, how it was tested, and anything left open.
 
 One ticket per run. For the next one, run `/implement` again.

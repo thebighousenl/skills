@@ -12,7 +12,7 @@ Write down what we already discussed as a spec. Do not re-ask what the conversat
 2. Propose a short kebab-case slug, for example `checkout-v2`. It is the spec's ID and its folder name, so check that the folder does not exist yet.
 3. Write `<specs>/<slug>/spec.md` from the template below.
 4. Call the Skill tool with "review-spec" on the new spec, and follow it. It asks only about gaps.
-5. Tell the user the next step: commit the spec and push it (or merge it) before running `/to-tickets <slug>`, so the links in the tickets resolve.
+5. Tell the user the next step: merge the spec into the default branch (through a PR if you work on a branch) before running `/to-tickets <slug>`, so the links in the tickets resolve.
 
 Do not create tickets, and do not touch the tracker.
 

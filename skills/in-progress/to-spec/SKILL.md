@@ -6,12 +6,13 @@ disable-model-invocation: true
 
 # To spec
 
-Write down what we already discussed as a spec. Do not interview the user again: synthesise the conversation and the code.
+Write down what we already discussed as a spec. Do not re-ask what the conversation settled: synthesise the conversation and the code. Mark what it leaves open as `TODO(open): <question>`.
 
 1. Read the `Specs:` folder from `CLAUDE.local.md` (default `docs/specs`). Explore the code the spec touches, if you have not already. Use the project's own terms, and respect its existing decisions (ADRs, conventions).
 2. Propose a short kebab-case slug, for example `checkout-v2`. It is the spec's ID and its folder name, so check that the folder does not exist yet.
-3. Write `<specs>/<slug>/spec.md` from the template below, and show it to the user.
-4. Tell the user the next step: commit the spec and push it (or merge it) before running `/to-tickets <slug>`, so the links in the tickets resolve.
+3. Write `<specs>/<slug>/spec.md` from the template below.
+4. Call the Skill tool with "review-spec" on the new spec, and follow it. It asks only about gaps.
+5. Tell the user the next step: commit the spec and push it (or merge it) before running `/to-tickets <slug>`, so the links in the tickets resolve.
 
 Do not create tickets, and do not touch the tracker.
 

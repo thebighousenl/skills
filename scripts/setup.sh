@@ -2,11 +2,20 @@
 # Links every skill outside skills/archive/ into ~/.claude/skills as a symlink,
 # so `git pull` keeps them current. Re-run after adding, moving, renaming or
 # archiving a skill. Never deletes anything that is not a symlink into this repo.
+# Then merges each linked skill's hooks/hooks.json into ~/.claude/settings.json
+# (ADR 0005). It owns only hooks whose command points into the skills folder.
 # Written for bash 3.2 (macOS default): no associative arrays.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 DEST="${SKILLS_DEST:-$HOME/.claude/skills}"
+SETTINGS="${SETTINGS_FILE:-$HOME/.claude/settings.json}"
+
+command -v jq >/dev/null || { echo "error: jq not found; it ships with macOS 15+ at /usr/bin/jq" >&2; exit 1; }
+if [ -e "$SETTINGS" ] && ! jq -e 'type == "object"' "$SETTINGS" >/dev/null 2>&1; then
+  echo "error: $SETTINGS is not a valid JSON object; nothing changed" >&2
+  exit 1
+fi
 
 # A DEST that resolves into this repo would write links into our own tree.
 if [ -L "$DEST" ]; then
@@ -37,6 +46,14 @@ else
     exit 1
   fi
 fi
+
+for src in ${srcs[@]+"${srcs[@]}"}; do
+  frag="$src/hooks/hooks.json"
+  if [ -e "$frag" ] && ! jq -e 'type == "object"' "$frag" >/dev/null 2>&1; then
+    echo "error: $frag is not a valid JSON object; nothing changed" >&2
+    exit 1
+  fi
+done
 
 is_current_src() {
   local s
@@ -73,4 +90,42 @@ for i in ${names[@]+"${!names[@]}"}; do
 done
 
 echo "done: ${#names[@]} skill(s) in $DEST"
+
+# Hooks: fragments of linked skills, and names in DEST we do not own.
+frags=()
+foreign=()
+for entry in "$DEST"/* "$DEST"/.[!.]*; do
+  [ -e "$entry" ] || [ -L "$entry" ] || continue
+  target="$(readlink "$entry" || true)"
+  case "$target" in
+    "$REPO/skills/"*) [ -f "$target/hooks/hooks.json" ] && frags+=("$target/hooks/hooks.json") ;;
+    *) foreign+=("$(basename "$entry")") ;;
+  esac
+done
+
+old="$( [ -e "$SETTINGS" ] && jq . "$SETTINGS" || echo '{}')"
+new="$(jq -n --arg p "$DEST/" --argjson old "$old" \
+  --argjson foreign "$(printf '%s\n' ${foreign[@]+"${foreign[@]}"} | jq -R . | jq -s 'map(select(. != ""))')" '
+  def owned: (.command // "") as $c
+    | ($c | startswith($p)) and ($foreign | index($c | ltrimstr($p) | split("/")[0])) == null;
+  [inputs | walk(if type == "string" then gsub("@SKILLS@/"; $p) else . end)] as $frags
+  | $old
+  | .hooks = ((.hooks // {})
+      | map_values(map(.hooks = ((.hooks // []) | map(select(owned | not)))) | map(select(.hooks != [])))
+      | with_entries(select(.value != [])))
+  | reduce ($frags[] | to_entries[]) as $e (.; .hooks[$e.key] += $e.value)
+  | if .hooks == {} then del(.hooks) else . end
+' ${frags[@]+"${frags[@]}"} </dev/null)"
+
+if [ "$new" = "$old" ]; then
+  echo "hooks: $SETTINGS unchanged"
+else
+  [ -L "$SETTINGS" ] && SETTINGS="$(readlink -f "$SETTINGS")"
+  mkdir -p "$(dirname "$SETTINGS")"
+  [ -e "$SETTINGS" ] && cp "$SETTINGS" "$SETTINGS.bak"
+  tmp="$(mktemp "$SETTINGS.XXXXXX")"
+  printf '%s\n' "$new" >"$tmp"
+  mv "$tmp" "$SETTINGS"
+  echo "hooks: updated $SETTINGS (backup in $SETTINGS.bak)"
+fi
 exit "$skipped"

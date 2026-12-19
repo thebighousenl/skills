@@ -19,6 +19,7 @@ A new skill starts in `in-progress/`. It moves to `engineering/` or `productivit
 - A skill that needs another skill says "Call the Skill tool with `<name>`". It never links into another skill's folder. Shared reference files live inside the skill that owns them.
 - Each bucket `README.md` lists every skill in that bucket, one line each, with the name linked to its `SKILL.md`. `engineering/` and `productivity/` group them under **User-invoked** and **Model-invoked**.
 - After you add, rename, move or archive a skill, update the bucket `README.md`s and run `scripts/setup.sh`.
+- A skill that needs a hook ships it in `hooks/hooks.json`, and `scripts/setup.sh` installs it into `~/.claude/settings.json`. See [ADR 0005](./docs/adr/0005-skills-ship-hooks.md).
 - After you change `scripts/setup.sh`, run `scripts/test-setup.sh`.
 - Keep skills short. A skill that grows long makes the model's output long too.
 - This repo is public. Never write work details into it: no Jira project keys, client names, internal URLs or Cloud IDs. Those belong in each work repo's `CLAUDE.local.md`.

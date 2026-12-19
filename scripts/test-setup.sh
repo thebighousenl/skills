@@ -7,11 +7,12 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 REPO="$TMP/repo"
 DEST="$TMP/dest"
+SET="$TMP/settings.json"
 mkdir -p "$REPO/scripts" "$DEST"
 cp "$HERE/setup.sh" "$REPO/scripts/"
 
 skill() { mkdir -p "$REPO/skills/$1" && printf -- '---\nname: %s\ndescription: x\n---\n' "$(basename "$1")" >"$REPO/skills/$1/SKILL.md"; }
-run() { SKILLS_DEST="$DEST" bash "$REPO/scripts/setup.sh" >/dev/null 2>&1; }
+run() { SETTINGS_FILE="$SET" SKILLS_DEST="$DEST" bash "$REPO/scripts/setup.sh" >/dev/null 2>&1; }
 fail() { echo "FAIL: $1" >&2; exit 1; }
 
 skill productivity/alpha
@@ -43,5 +44,66 @@ rm -rf "$REPO/skills/engineering/synced"
 
 skill engineering/alpha2
 run && fail "duplicate name should exit non-zero"
+
+rm -rf "$REPO/skills/engineering/alpha2"
+
+# Hooks.
+hooks() { mkdir -p "$REPO/skills/$1/hooks" && printf '{"SessionStart":[{"hooks":[{"type":"command","command":"@SKILLS@/%s/hooks/h.sh"}]}]}' "$(basename "$1")" >"$REPO/skills/$1/hooks/hooks.json"; }
+count() { jq --arg c "$DEST/$1/hooks/h.sh" '[.hooks[]?[].hooks[] | select(.command == $c)] | length' "$SET"; }
+skill in-progress/delta
+hooks in-progress/delta
+hooks productivity/alpha2
+foreign='{"type":"command","command":"/usr/local/bin/mine"}'
+printf '{"model":"x","hooks":{"SessionStart":[{"hooks":[%s]}],"Stop":[{"hooks":[{"type":"command","command":"%s/synced/h.sh"}]}]}}' "$foreign" "$DEST" >"$SET"
+
+run || fail "run with hooks"
+[ "$(count delta)" = 1 ] || fail "delta hook not installed"
+[ "$(count alpha2)" = 1 ] || fail "alpha2 hook not installed"
+[ "$(jq -r .model "$SET")" = x ] || fail "other settings key lost"
+jq -e '.hooks.SessionStart[].hooks[] | select(.command == "/usr/local/bin/mine")' "$SET" >/dev/null || fail "foreign hook lost"
+jq -e '.hooks.Stop' "$SET" >/dev/null || fail "hook of a foreign skills folder lost"
+[ -f "$SET.bak" ] || fail "no backup on change"
+
+rm "$SET.bak"
+run || fail "second hooks run"
+[ "$(count delta)" = 1 ] || fail "delta hook added twice"
+[ -e "$SET.bak" ] && fail "backup written without a change"
+
+mv "$REPO/skills/in-progress/delta" "$REPO/skills/archive/delta"
+run || fail "run after archiving delta"
+[ "$(count delta)" = 0 ] || fail "archived delta hook kept"
+[ "$(count alpha2)" = 1 ] || fail "alpha2 hook lost"
+
+mv "$REPO/skills/productivity/alpha2" "$REPO/skills/productivity/alpha3"
+hooks productivity/alpha3
+run || fail "run after renaming alpha2"
+[ "$(count alpha2)" = 0 ] || fail "renamed alpha2 hook kept"
+[ "$(count alpha3)" = 1 ] || fail "alpha3 hook not installed"
+
+mv "$REPO/skills/productivity/alpha3" "$REPO/skills/archive/alpha3"
+run || fail "run after archiving alpha3"
+[ "$(jq '.hooks.SessionStart | length' "$SET")" = 1 ] || fail "emptied matcher group kept"
+
+mv "$REPO/skills/archive/alpha3" "$REPO/skills/productivity/alpha3"
+skill engineering/synced
+hooks engineering/synced
+run && fail "blocked skill should exit non-zero"
+[ "$(count alpha3)" = 1 ] || fail "hooks not installed when a skill is blocked"
+[ "$(count synced)" = 0 ] || fail "blocked skill's hook installed"
+rm -rf "$REPO/skills/engineering/synced"
+
+cp "$SET" "$TMP/before"
+printf '{oops' >"$SET"
+run && fail "invalid settings should exit non-zero"
+[ "$(cat "$SET")" = '{oops' ] || fail "invalid settings changed"
+cp "$TMP/before" "$SET"
+
+# No jq on PATH: every tool but jq.
+mkdir "$TMP/bin"
+for t in /bin/* /usr/bin/*; do [ "$(basename "$t")" = jq ] || ln -sf "$t" "$TMP/bin/"; done
+skill in-progress/epsilon
+PATH="$TMP/bin" run && fail "missing jq should exit non-zero"
+[ -e "$DEST/epsilon" ] && fail "linked a skill without jq"
+cmp -s "$SET" "$TMP/before" || fail "settings changed without jq"
 
 echo "setup.sh: all checks pass"

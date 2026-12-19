@@ -2,6 +2,12 @@
 
 Drafts I am trying out. Linked, so I can use them. They move to `engineering/` or `productivity/` once I reach for them regularly.
 
+## Planning
+
+- **[wayfinder](./wayfinder/SKILL.md)**: `/wayfinder <idea>` charts an idea too big for one session as a map of decision tickets; `/wayfinder <map>` resolves the next one. Ends in `/to-spec`. User-invoked.
+
+- **[prototype](./prototype/SKILL.md)**: Throwaway prototype that answers one design question: a clickable HTML demo of a state model, or switchable UI variants on a real page. Model-invoked.
+
 ## Domain language
 
 - **[domain-modeling](./domain-modeling/SKILL.md)**: While designing, challenge terms against `GLOSSARY.md`, write approved entries, and offer ADRs in `docs/adr/`. Model-invoked.

@@ -10,6 +10,7 @@ Use the `gh` CLI from inside the repo. Before the first write of a session, chec
 | Search | `gh issue list --state open --search "<text>" --json number,title,state` |
 | Create | `gh issue create --title "..." --body-file -` (body from a heredoc) |
 | Create a sub-issue | `gh issue create --parent <n> ...`. A gh without `--parent`: `gh api repos/{owner}/{repo}/issues/<n>/sub_issues -F sub_issue_id=<id>`, with `<id>` from `gh api repos/{owner}/{repo}/issues/<m> --jq .id` |
+| List sub-issues | `gh api repos/{owner}/{repo}/issues/<n>/sub_issues --jq '.[] | {number,title,state,assignees: [.assignees[].login]}'` |
 | Edit the body | Read it with `gh issue view <n> --json body`, then `gh issue edit <n> --body-file -` |
 | Link "blocked by" | `gh issue create --blocked-by <n>` or `gh issue edit <n> --add-blocked-by <m>` (gh 2.94+). Older gh: put `Blocked by: #<m>` at the top of the body. |
 | Open blockers | `gh api repos/{owner}/{repo}/issues/<n> --jq .issue_dependencies_summary.blocked_by` (0 means ready) |

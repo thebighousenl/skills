@@ -8,6 +8,12 @@ Start here when: there is an idea or a problem, but no ticket yet.
 
 [`/setup-tracker`](../skills/engineering/setup-tracker/SKILL.md) (once per repo) → [`research`](../skills/engineering/research/SKILL.md) (optional) → [`/to-spec`](../skills/engineering/to-spec/SKILL.md) → [`review-spec`](../skills/engineering/review-spec/SKILL.md) → commit the spec → [`/to-tickets <slug>`](../skills/engineering/to-tickets/SKILL.md) → [`/implement <ticket or slug>`](../skills/engineering/implement/SKILL.md) → [`/review`](../skills/engineering/review/SKILL.md). See [ADR 0002](./adr/0002-specs-in-repo-tickets-in-tracker.md).
 
+## Big idea
+
+Start here when: the idea is too big or too foggy to grill into a spec in one session.
+
+[`/wayfinder <idea>`](../skills/in-progress/wayfinder/SKILL.md) charts a map of decision tickets → `/wayfinder <map>`, one ticket per session, until no decisions are left → [`/to-spec`](../skills/engineering/to-spec/SKILL.md), then continue with **New work**.
+
 ## Existing ticket
 
 Start here when: a ticket already exists, but has no spec.

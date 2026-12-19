@@ -7,6 +7,7 @@ Use the Atlassian MCP server. Pass the `Cloud ID` from `CLAUDE.local.md` as `clo
 | Read a ticket | `getJiraIssue` |
 | Search | `searchJiraIssuesUsingJql` |
 | Create a ticket | `createJiraIssue` with the project key, the issue type and the required fields from config. Put the epic in the parent field when the ticket has one. |
+| Create a sub-task | `createJiraIssue` with the issue type from `Sub-task type:` in config (default `Sub-task`) and the parent ticket's key in the parent field. A sub-task takes no epic: it follows its parent. |
 | Edit a ticket | `editJiraIssue` |
 | Move a ticket | `transitionJiraIssue`. Map the role to the state name in config (`ready`, `in progress`, `in review`, `done`). |
 | Comment | `addOrEditJiraIssueComment` |

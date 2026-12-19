@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Self-check for link-skills.sh against a throwaway repo and destination.
+# Self-check for setup.sh against a throwaway repo and destination.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -8,10 +8,10 @@ trap 'rm -rf "$TMP"' EXIT
 REPO="$TMP/repo"
 DEST="$TMP/dest"
 mkdir -p "$REPO/scripts" "$DEST"
-cp "$HERE/link-skills.sh" "$REPO/scripts/"
+cp "$HERE/setup.sh" "$REPO/scripts/"
 
 skill() { mkdir -p "$REPO/skills/$1" && printf -- '---\nname: %s\ndescription: x\n---\n' "$(basename "$1")" >"$REPO/skills/$1/SKILL.md"; }
-run() { SKILLS_DEST="$DEST" bash "$REPO/scripts/link-skills.sh" >/dev/null 2>&1; }
+run() { SKILLS_DEST="$DEST" bash "$REPO/scripts/setup.sh" >/dev/null 2>&1; }
 fail() { echo "FAIL: $1" >&2; exit 1; }
 
 skill productivity/alpha
@@ -44,4 +44,4 @@ rm -rf "$REPO/skills/engineering/synced"
 skill engineering/alpha2
 run && fail "duplicate name should exit non-zero"
 
-echo "link-skills.sh: all checks pass"
+echo "setup.sh: all checks pass"

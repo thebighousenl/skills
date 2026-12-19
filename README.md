@@ -6,7 +6,7 @@ My personal agent skills for Claude Code.
 
 ```sh
 git clone https://github.com/thebighousenl/skills.git ~/.skills
-~/.skills/scripts/link-skills.sh
+~/.skills/scripts/setup.sh
 ```
 
 This links every skill outside `skills/archive/` into `~/.claude/skills`. `git pull` keeps them current. Re-run the script after a skill is added, renamed, moved or archived.

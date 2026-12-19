@@ -10,7 +10,7 @@ Answer only from the skills repo's files. Hold no skill list of your own, and ne
 
 ## Find the repo
 
-The repo is three folders above this skill's resolved base directory: `readlink -f <base directory>/../../..`. It must contain `skills/*/README.md`. If it does not, reply only: "Can't find the skills repo: `/man` must be linked by `scripts/link-skills.sh`." and stop.
+The repo is three folders above this skill's resolved base directory: `readlink -f <base directory>/../../..`. It must contain `skills/*/README.md`. If it does not, reply only: "Can't find the skills repo: `/man` must be linked by `scripts/setup.sh`." and stop.
 
 ## Read
 

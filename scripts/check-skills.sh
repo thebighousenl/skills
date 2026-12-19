@@ -31,4 +31,19 @@ for skill_md in "$REPO"/skills/*/*/SKILL.md; do
   [ "$label" = "$flag" ] || err "$where: README says $label-invoked, frontmatter says $flag-invoked"
 done
 
+# A skill may only call a linked, model-invoked skill.
+while IFS=: read -r file ref; do
+  callee="$(echo "$ref" | sed -E 's/.*with .//')"
+  target=""
+  for b in engineering productivity in-progress; do [ -f "$REPO/skills/$b/$callee/SKILL.md" ] && target="$REPO/skills/$b/$callee/SKILL.md"; done
+  if [ -z "$target" ]; then err "${file#$REPO/}: calls '$callee', which is not a linked skill"
+  elif grep -q '^disable-model-invocation:[ ]*true' "$target"; then err "${file#$REPO/}: calls '$callee', which is user-invoked"; fi
+done < <(grep -roE 'Call the Skill tool with .[a-z0-9-]+' "$REPO"/skills/engineering "$REPO"/skills/productivity "$REPO"/skills/in-progress || true)
+
+# Relative Markdown links resolve.
+while IFS=: read -r file ref; do
+  path="${ref#](}"; path="${path%%#*}"
+  [ -e "$(dirname "$file")/$path" ] || err "${file#$REPO/}: broken link $path"
+done < <(grep -roE '\]\(\.\.?/[^)]+' --include='*.md' "$REPO"/skills "$REPO"/docs "$REPO"/README.md "$REPO"/AGENTS.md "$REPO"/CLAUDE.md 2>/dev/null || true)
+
 [ "$errors" -eq 0 ] && echo "ok: all skills pass" || exit 1

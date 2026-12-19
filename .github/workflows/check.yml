@@ -11,4 +11,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: scripts/check-skills.sh
-      - run: scripts/test-link-skills.sh
+      - run: scripts/test-setup.sh

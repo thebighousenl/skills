@@ -11,7 +11,6 @@ Reachable only when I type them (`disable-model-invocation: true`).
 - **[to-spec](./to-spec/SKILL.md)**: Turn the conversation into `docs/specs/<slug>/spec.md`.
 - **[ticket-to-spec](./ticket-to-spec/SKILL.md)**: Turn an existing ticket into a reviewed spec and point the ticket at it.
 - **[to-tickets](./to-tickets/SKILL.md)**: Split a spec into tracker tickets with "blocked by" links, listed in `tickets.md`.
-- **[implement](./implement/SKILL.md)**: Implement one ticket on its own branch and open the MR or PR.
 - **[grill-me](./grill-me/SKILL.md)**: `/grill-me <subject>` starts `grilling`.
 
 ## Model-invoked
@@ -20,7 +19,6 @@ Model- or user-reachable.
 
 - **[issue-tracker](./issue-tracker/SKILL.md)**: How to talk to Jira, GitHub and GitLab for this repo.
 - **[research](./research/SKILL.md)**: Answer a question from primary sources in a background agent, saved with citations to `<specs>/<slug>/research.md` or `docs/research/`.
-- **[review](./review/SKILL.md)**: Review the changes since a fixed point on three axes: Standards, Spec and Correctness.
 - **[review-spec](./review-spec/SKILL.md)**: Find the gaps in a spec, ask about them, and fill them in.
 - **[grilling](./grilling/SKILL.md)**: Grill an idea, decision or fix in rounds of questions, attacking its assumptions, until we agree.
 - **[prototype](./prototype/SKILL.md)**: Throwaway prototype that answers one design question: a clickable HTML demo of a state model, or switchable UI variants on a real page.

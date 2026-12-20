@@ -25,7 +25,7 @@ If the ticket still has open blockers, say which, and ask before you go on.
 
 ## 3. Build
 
-- Build only what this ticket delivers. Follow the spec's decisions. If the spec is wrong or silent on something that matters, stop and ask: do not quietly decide.
+- Build only what this ticket delivers. Follow the spec's decisions. If the spec is wrong, silent or contradicts itself on something that matters, stop and ask before you write code for it. Do not pick a reading and carry on.
 - Write tests at the seams the spec names.
 - Work in few, large steps, because every step re-reads the whole conversation:
   - Read all the files you need in one message, with parallel calls.
@@ -35,7 +35,7 @@ If the ticket still has open blockers, say which, and ask before you go on.
 
 ## 4. Review and fix
 
-- Call the Skill tool with `review`, with the default branch as the fixed point, the ticket key, the spec path, and "checks already passed".
+- Call the Skill tool with `simple-review`, with the default branch as the fixed point, the ticket key and the spec path.
 - Fix every finding you agree with. Rerun the typecheck and the full test suite, and commit the fixes with the ticket key.
 - One round only: do not review again. List findings you did not fix, with the reason, under "left open".
 

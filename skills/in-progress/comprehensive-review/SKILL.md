@@ -1,9 +1,9 @@
 ---
-name: review
-description: "Review the changes since a fixed point (default: main) on three axes: Standards, Spec and Correctness, with parallel sub-agents. Report only. Use when the user explicitly asks to review a branch or diff, or when another skill calls it. Do not start it on your own after ordinary edits."
+name: comprehensive-review
+description: "Review the changes since a fixed point (default: main) on three axes: Standards, Spec and Correctness, with parallel sub-agents. Report only. Use when the user explicitly asks for a full review of a branch or feature, or when another skill calls it. For one ticket's changes, use simple-review. Do not start it on your own after ordinary edits."
 ---
 
-# Review
+# Comprehensive review
 
 Input: a fixed point (commit, branch, tag, `HEAD~5`). Default: the repo's default branch. A calling skill may also pass the ticket keys, the spec path, and "checks already passed".
 

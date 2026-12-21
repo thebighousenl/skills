@@ -1,7 +1,10 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, Timer } from 'claude-code'
 
-import type { Band, Modes, Pr, Step, Tracker } from '../types'
+import type { Band, Modes, Pr, Run, Step, Tracker } from '../types'
+import { findSlug, git, readFile, readRepo, slugKey } from './repo'
+import type { Repo } from './repo'
+import { registerRun, reloadRun, runSegment, startRun } from './run'
 
 const modes = atom({ plugin: 'flow', key: 'modes' } as const, { concise: false, ponytail: null } as Modes)
 const band = atom({ plugin: 'flow', key: 'band' } as const, null as Band)
@@ -10,6 +13,8 @@ const isBandHidden = atom({ plugin: 'flow', key: 'isBandHidden' } as const, fals
 const tracker = atom({ plugin: 'flow', key: 'tracker' } as const, null as Tracker)
 // Set by a flow skill, so the next turn's end asks gh again.
 const isTrackerStale = atom({ plugin: 'flow', key: 'isTrackerStale' } as const, false)
+// run.tsx keeps it; read here for the status line.
+const run = atom({ plugin: 'flow', key: 'run' } as const, null as Run)
 // The branch a review skill started on, recorded once its sub-agent reports.
 const reviewing = atom({ plugin: 'flow', key: 'reviewing' } as const, null as string | null)
 
@@ -41,23 +46,6 @@ const FLOW_SKILLS = new Set([
   'simple-review', 'comprehensive-review',
 ])
 
-async function readFile($: EngineInterface, path: string): Promise<string | null> {
-  try {
-    return await $.fs.read(path)
-  } catch {
-    return null
-  }
-}
-
-async function git($: EngineInterface, args: string[]): Promise<string | null> {
-  try {
-    const ran = await $.process.run(['git', ...args])
-    return ran.exitCode === 0 ? ran.stdout.trim() : null
-  } catch {
-    return null
-  }
-}
-
 // Same paths as the concise skill's hook and ponytail's statusline script.
 async function readModes($: EngineInterface): Promise<Modes> {
   const home = await $.env.get('HOME')
@@ -69,18 +57,6 @@ async function readModes($: EngineInterface): Promise<Modes> {
   return { concise, ponytail }
 }
 
-// The repo, when it is one whose CLAUDE.local.md has a `Specs:` line. The common dir is shared by worktrees.
-async function readRepo($: EngineInterface) {
-  const dirs = await git($, ['rev-parse', '--show-toplevel', '--path-format=absolute', '--git-common-dir'])
-  if (dirs === null) return null
-  const [top = '', common = top] = dirs.split('\n')
-  const specs = (await readFile($, `${top}/CLAUDE.local.md`))?.match(/^Specs:[ \t]*(\S+)/m)?.[1]
-  return specs ? { common, specs: `${top}/${specs.replace(/\/+$/, '')}` } : null
-}
-
-type Repo = NonNullable<Awaited<ReturnType<typeof readRepo>>>
-
-const slugKey = (common: string) => `slug:${common}`
 const ticketSlugKey = (common: string, ticket: number) => `slug:${common}#${ticket}`
 const reviewedKey = (common: string) => `reviewed:${common}`
 
@@ -172,20 +148,10 @@ async function readBand($: EngineInterface, isTrackerDue: boolean): Promise<Band
   }
 }
 
-// The engine appends a skill's arguments as `ARGUMENTS: …`; the last word there naming a spec folder is the slug.
 async function rememberSlug($: EngineInterface, text: string) {
-  const at = text.lastIndexOf('ARGUMENTS:')
-  if (at === -1) return
   const repo = await readRepo($)
-  if (repo === null) return
-  let names: Set<string>
-  try {
-    names = new Set((await $.fs.list(repo.specs)).filter(f => f.kind === 'dir').map(f => f.name))
-  } catch {
-    return
-  }
-  const slug = text.slice(at).split(/[^\w.-]+/).reverse().find(word => names.has(word))
-  if (slug) await $.store.set(slugKey(repo.common), slug)
+  const slug = repo && (await findSlug($, repo, text))
+  if (repo && slug) await $.store.set(slugKey(repo.common), slug)
 }
 
 async function refresh($: EngineInterface, isTrackerDue = false) {
@@ -221,9 +187,12 @@ function modesText(m: Modes): string {
 }
 
 export const register: Register = on => {
+  registerRun(on)
+
   on('session.start', async ($, e, next) => {
     const result = await next(e)
     await refresh($)
+    await startRun($)
     return result
   })
 
@@ -267,14 +236,15 @@ export const register: Register = on => {
     const isTrackerDue = await read($, isTrackerStale)
     if (isTrackerDue) await update($, isTrackerStale, () => false)
     await refresh($, isTrackerDue)
+    if (e.agentId === undefined) await reloadRun($)
     return result
   })
 
   on('ui.render', { component: 'StatusLine' }, async ($, e, next) => {
-    const added = modesText(await read($, modes))
-    if (added === '') return next(e)
+    const segments = [runSegment(await read($, run)), modesText(await read($, modes))].filter(Boolean)
+    if (segments.length === 0) return next(e)
     const own = e.props.text
-    const text = own ? `${own} \x1b[2m│\x1b[22m ${added}` : added
+    const text = [own, ...segments].filter(Boolean).join(' \x1b[2m│\x1b[22m ')
     return next({ ...e, props: { ...e.props, text } })
   })
 

@@ -23,6 +23,7 @@ This links every skill outside `skills/archive/` into `~/.claude/skills`. It als
 Mods change Claude Code's own interface. Each loads in every session.
 
 - [flow](./mods/flow/): adds the active modes (`concise`, `ponytail`) after your own status line
+- [glossary](./mods/glossary/): a pane with the `GLOSSARY.md` terms used in the conversation and their definitions. `/glossary` opens or closes it
 
 How the repo works: [AGENTS.md](./AGENTS.md).
 

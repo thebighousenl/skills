@@ -70,7 +70,7 @@ Two skills change to feed them. `/implement-all` writes a run file with each sta
 
 ### Setup
 
-35. As the user, I want the band and status line to keep working from files and git when `gh` is missing or offline, with no error toasts, so that a tracker problem never gets in my way.
+35. As the user, I want the band and status line to keep working from files and git when `gh` is missing or offline, with the tracker steps (`tickets`, `implement`, `PR`) shown as unknown and no error toasts, so that a tracker problem never gets in my way.
 36. As the user, I want `scripts/setup.sh` to make the mods load in every session, so that a fresh machine needs one step, as it does for skills and hooks.
 
 ## Decisions
@@ -93,8 +93,8 @@ Two skills change to feed them. `/implement-all` writes a run file with each sta
   - `implement`: at least one ticket has a branch or PR. Current while not all tickets are done.
   - `review`: a review ran on the current branch. When `simple-review` or `comprehensive-review` reports, the mod records that branch as reviewed, kept across sessions. During `/implement-all` the run file says it.
   - `PR`: the state of the PR for the current branch.
-- **Tracker.** GitHub only, through `gh`, in this spec. Ticket states are cached and refreshed only after a flow skill ran or on the PR poll, not on every turn.
-- **Without `gh`.** When `gh` is missing, not logged in or offline, the band shows the steps it can read from files and git. The steps that need the tracker (`tickets`, `PR`) show a dim `?` with "gh unavailable". The PR poll stops until the next flow skill runs. No error toasts. Nothing blocks.
+- **Tracker.** GitHub only, through `gh`, in this spec. Ticket states are cached and refreshed only after a flow skill ran or on the PR poll, not on every turn. `gh` also runs once at session start, and when the branch or spec changes, so that the PR poll can begin on a branch that already has an open PR.
+- **Without `gh`.** When `gh` is missing, not logged in or offline, the band shows the steps it can read from files and git. The steps that need the tracker (`tickets`, `implement`, `PR`) show a dim `?` with "gh unavailable". The PR poll stops until the next flow skill runs. No error toasts. Nothing blocks.
 - **Next command.** Derived from the first step not done: `/to-spec`, `review-spec`, commit, `/to-tickets <slug>`, `/implement <slug>` or `/implement-all <slug>`, then the PR.
 
 ### `review-spec` records that it ran
@@ -106,7 +106,7 @@ Two skills change to feed them. `/implement-all` writes a run file with each sta
 
 - `/implement-all` writes a run file per spec with each state change, and the pane and toasts read only that file. It does not parse briefs or `gh` commands.
 - The file lives in the git common directory, in an `implement-all` folder, named `<slug>.json`. Git never tracks it, and worktrees share it.
-- It holds: a `version` field, the slug, the spec branch, the start time, the planned order with each ticket's key, title and blockers, and per ticket its state, PR number, CI result, its review findings, each with its axis (`standards`, `spec` or `correctness`) so the pane can group them, and the worst finding, a short summary of what changed and what is open, and the question text when it asks one. Then the `comprehensive-review` state and finding count, and the final PR.
+- It holds: a `version` field, the slug, the spec branch, the start time, the finish time (empty until the run is done), the planned order with each ticket's key, title and blockers, and per ticket its state, PR number, CI result, its review findings, each with its axis (`standards`, `spec` or `correctness`) so the pane can group them, and the worst finding, a short summary of what changed and what is open, and the question text when it asks one. Then the `comprehensive-review` state and finding count, and the final PR.
 - States per ticket: `waiting`, `building`, `question`, `ci`, `fixing-ci`, `merged`, `failed`, `paused`. The run as a whole is `running`, `paused` or `done`.
 - The skill writes the whole file each time, so a reader never sees half an update.
 - When the file is not valid JSON or has an unknown version, the pane shows "run file unreadable" and raises no toasts from it. The next write by `/implement-all` replaces it. It keeps the file after the run: a resumed run reads it, and it shows the last run in the pane.
@@ -120,7 +120,7 @@ Two skills change to feed them. `/implement-all` writes a run file with each sta
 ### Status line
 
 - Adds to the user's own `statusLine` command output through the `StatusLine` render hook. It never replaces it, and never changes the user's script.
-- Segments in order, separated from the user's part by a dim `│`: work (spec · ticket and title), run (`implement-all n/m`, `?` when a question waits), modes. Each is left out when empty.
+- Segments in order, separated from the user's part by a dim `│`: work (spec · ticket and title, then the current step while the band is hidden), run (`implement-all n/m`, `?` when a question waits), modes. Each is left out when empty.
 - Modes are `concise` and `ponytail` only. `concise` reads the concise skill's state file. `ponytail` reads ponytail's flag file: its first line is the level, and a missing file means off. Both are read at session start, again when a prompt starts with `/concise`, `/ponytail` or `stop ponytail`, and on a version check at the end of each turn.
 
 ### Toasts

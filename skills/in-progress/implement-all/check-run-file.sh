@@ -7,6 +7,7 @@ jq -e '
   def keys_are($k): type == "object" and (keys == ($k | sort));
   def str: type == "string";
   def str_or_null: . == null or str;
+  def utc: str and test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$");
   def int_or_null: . == null or (type == "number" and . == floor and . >= 0);
   def finding: keys_are(["axis","text"]) and (.axis | IN("standards","spec","correctness")) and (.text | str);
   def ticket:
@@ -18,10 +19,12 @@ jq -e '
     and (.ci | IN(null,"pass","fail"))
     and (.findings | type == "array" and all(finding))
     and all(.worst, .changed, .open, .question; str_or_null);
-  keys_are(["version","slug","branch","started","state","tickets","review","finalPr"])
+  keys_are(["version","slug","branch","started","finished","state","tickets","review","finalPr"])
   and .version == 1
   and (.slug | str) and (.branch | str)
-  and (.started | str and test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"))
+  and (.started | utc)
+  and (.finished | . == null or utc)
+  and ((.state == "done") == (.finished != null))
   and (.state | IN("running","paused","done"))
   and (.tickets | type == "array" and all(ticket))
   and (.review | keys_are(["state","findings"]) and (.state | IN("waiting","running","done")) and (.findings | int_or_null))

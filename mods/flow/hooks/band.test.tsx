@@ -24,7 +24,7 @@ type Repo = {
   isReviewCommit?: boolean // the spec's last commit is the one that added its Reviewed: line
   specDirs?: string[]
   gh?: false // gh missing, logged out or offline
-  issues?: Record<number, { state: 'OPEN' | 'CLOSED'; body?: string }>
+  issues?: Record<number, { state: 'OPEN' | 'CLOSED'; body?: string; title?: string }>
   pr?: { number: number; state: 'OPEN' | 'CLOSED' | 'MERGED' }
   ghCalls?: string[] // every gh call, filled in by the mock
 }
@@ -52,7 +52,7 @@ function repo(on: On, r: Repo, store: Record<string, unknown> = {}) {
       if (args.startsWith('issue view 404 ')) return ran('', 1, 'GraphQL: Could not resolve to an issue or pull request with the number of 404.')
       const issue = r.issues?.[Number(args.match(/^issue view (\d+) /)?.[1])]
       if (issue && args.endsWith('--json state --jq .state')) return ran(`${issue.state}\n`)
-      if (issue && args.endsWith('--json body --jq .body')) return ran(`${issue.body ?? ''}\n`)
+      if (issue && args.endsWith('--json body,title')) return ran(JSON.stringify({ body: issue.body ?? '', title: issue.title ?? '' }))
       if (args === `pr view ${r.branch ?? 'main'} --json number,state,url`) {
         return r.pr
           ? ran(JSON.stringify({ ...r.pr, url: `https://example.test/pull/${r.pr.number}` }))
@@ -88,7 +88,7 @@ const TICKETS_MD = '# Tickets: shop\n\n- #1: Cart\n- #2: Checkout (blocked by #1
 const SPLIT = { [`${TOP}/CLAUDE.local.md`]: LOCAL, [SPEC]: REVIEWED, [TICKETS]: TICKETS_MD }
 const DONE_TO_TICKETS = ['✓ spec', '✓ reviewed', '✓ committed']
 const issues = (...states: ('OPEN' | 'CLOSED')[]) =>
-  Object.fromEntries(states.map((state, i) => [i + 1, { state, body: 'Spec: docs/specs/shop/spec.md\nhttps://example.test/spec.md\n' }]))
+  Object.fromEntries(states.map((state, i) => [i + 1, { state, title: ['Cart', 'Checkout', 'Receipt'][i], body: 'Spec: docs/specs/shop/spec.md\nhttps://example.test/spec.md\n' }]))
 
 const ALL_TODO = ['○ reviewed', '○ committed', '○ tickets', '○ implement', '○ review', '○ PR']
 
@@ -133,12 +133,14 @@ const TABLE: [string, Repo, Record<string, unknown>, string[]][] = [
     { [`reviewed:${TOP}/.git`]: ['feature/shop'] },
     ['shop', ...DONE_TO_TICKETS, '✓ tickets 3/3', '✓ implement', '✓ review', '▸ PR #12 closed', 'next: open the PR']],
   ['no gh: the steps from files and git still show', { branch: 'feature/shop', committedOn: '2026-12-20', files: SPLIT, gh: false }, {},
-    ['shop', ...DONE_TO_TICKETS, '? tickets', '▸ implement', '○ review', '? PR', 'gh unavailable', 'next: /implement-all shop']],
+    ['shop', ...DONE_TO_TICKETS, '? tickets', '? implement', '○ review', '? PR', 'gh unavailable', 'next: /implement-all shop']],
+  ['no gh, spec not split yet: the tracker steps unknown', { branch: 'feature/shop', committedOn: '2026-12-20', files: { [`${TOP}/CLAUDE.local.md`]: LOCAL, [SPEC]: REVIEWED }, gh: false }, {},
+    ['shop', ...DONE_TO_TICKETS, '? tickets', '? implement', '○ review', '? PR', 'gh unavailable', 'next: /to-tickets shop']],
   ['a ticket gh cannot find counts as open, not as gh unavailable', { branch: 'feature/shop', committedOn: '2026-12-20', files: { ...SPLIT, [TICKETS]: '- #1: Cart\n- #404: Gone\n' }, issues: issues('CLOSED') }, {},
     ['shop', ...DONE_TO_TICKETS, '✓ tickets 1/2', '▸ implement', '○ review', '○ PR', 'next: /implement-all shop']],
   ['no gh on a ticket branch: the last slug', { branch: '2-checkout', committedOn: '2026-12-20', files: SPLIT, gh: false },
     { [`slug:${TOP}/.git`]: 'shop' },
-    ['shop', '#2', ...DONE_TO_TICKETS, '? tickets', '▸ implement', '○ review', '? PR', 'gh unavailable', 'next: /implement-all shop']],
+    ['shop', '#2', ...DONE_TO_TICKETS, '? tickets', '? implement', '○ review', '? PR', 'gh unavailable', 'next: /implement-all shop']],
 ]
 
 for (const surface of ['terminal', 'desktop'] as const) {
@@ -295,4 +297,69 @@ test('a review skill marks its branch reviewed once its sub-agent reports, and n
   expect(await bandTexts($)).toContain('○ review')
   await $.agent.report(report as never)
   expect(await bandTexts($)).toContain('✓ review')
+})
+
+const SEP = ' \\e[2m│\\e[22m '
+
+async function statusLine($: Engine) {
+  const ui = await $.ui.mount({
+    plugin: 'flow',
+    component: 'StatusLine',
+    surface: 'terminal',
+    props: { isManaged: false, isWorking: false, maxRows: 5, columns: 120, text: 'mine' },
+  })
+  const text = (await ui.find({ type: 'Text' }))?.text
+  await ui.unmount()
+  return text
+}
+
+// Draws the status line text it is handed, with ESC as `\e`.
+function drawText(on: On) {
+  on('ui.render', ($, e) => {
+    const { Text } = $.ui.resolve(e)
+    return <Text>{String((e.props as { text: string | null }).text).replaceAll('\x1b', '\\e')}</Text>
+  })
+}
+
+// Repo state, then the status line: the user's text and the work segment, the step only while the band is hidden.
+const LINES: [string, Repo, Record<string, unknown>, string, string][] = [
+  ['spec branch', { branch: 'feature/shop', committedOn: '2026-12-20', files: SPLIT, issues: issues('CLOSED', 'OPEN', 'OPEN') }, {},
+    'shop', 'shop · ▸ implement'],
+  ['ticket branch, with its title', { branch: '2-checkout', committedOn: '2026-12-20', files: SPLIT, issues: issues('CLOSED', 'OPEN', 'OPEN') }, {},
+    'shop · #2 Checkout', 'shop · #2 Checkout · ▸ implement'],
+  ['no gh on a ticket branch: no title, the step unknown', { branch: '2-checkout', committedOn: '2026-12-20', files: SPLIT, gh: false },
+    { [`slug:${TOP}/.git`]: 'shop' }, 'shop · #2', 'shop · #2 · ? implement'],
+  ['no gh, the title kept from an earlier fetch', { branch: '2-checkout', committedOn: '2026-12-20', files: SPLIT, gh: false },
+    { [`slug:${TOP}/.git#2`]: 'shop', [`title:${TOP}/.git#2`]: 'Checkout' }, 'shop · #2 Checkout', 'shop · #2 Checkout · ? implement'],
+  ['a title with control characters is cleaned', { branch: '2-checkout', committedOn: '2026-12-20', files: SPLIT, issues: { ...issues('CLOSED', 'OPEN', 'OPEN'), 2: { state: 'OPEN', title: 'Check\x1b[2Jout', body: 'Spec: docs/specs/shop/spec.md' } } }, {},
+    'shop · #2 Check[2Jout', 'shop · #2 Check[2Jout · ▸ implement'],
+  ['every step done: no step', { branch: 'feature/shop', committedOn: '2026-12-20', files: SPLIT, issues: issues('CLOSED', 'CLOSED', 'CLOSED'), pr: { number: 12, state: 'OPEN' } },
+    { [`reviewed:${TOP}/.git`]: ['feature/shop'] }, 'shop', 'shop'],
+  ['no current spec: nothing added', { files: { [`${TOP}/CLAUDE.local.md`]: LOCAL } }, {}, 'mine', 'mine'],
+]
+
+for (const [name, state, store, shown, hidden] of LINES) {
+  test(`status line: ${name}`, async ($, on) => {
+    repo(on, state, store)
+    drawText(on)
+    const { ui } = await band($, 'terminal')
+    const line = (work: string) => (work === 'mine' ? 'mine' : `mine${SEP}${work}`)
+    expect(await statusLine($)).toBe(line(shown))
+    if ((await ui.findAll({ type: 'Button' })).length > 0) await ui.press({ key: 'hide' })
+    expect(await statusLine($)).toBe(line(hidden))
+    await ui.unmount()
+  })
+}
+
+test('a ticket\'s title is asked of gh once and kept; a slug kept without a title asks once more', async ($, on) => {
+  const r: Repo = { branch: '2-checkout', committedOn: '2026-12-20', files: SPLIT, issues: issues('CLOSED', 'OPEN', 'OPEN'), ghCalls: [] }
+  repo(on, r, { [`slug:${TOP}/.git#2`]: 'shop' })
+  on('turn.complete', (_, e) => ({ text: e.answer }))
+  on('skill.prompt', (_, e) => ({ text: e.text }))
+  drawText(on)
+  await $.session.start({ cwd: TOP, surface: 'terminal', isInteractive: true })
+  expect(await statusLine($)).toBe(`mine${SEP}shop · #2 Checkout`)
+  await $.skill.prompt({ skill: 'implement', text: 'ARGUMENTS: #2' })
+  await $.turn.complete(turn)
+  expect(r.ghCalls!.filter(c => c === 'issue view 2 --json body,title')).toHaveLength(1)
 })

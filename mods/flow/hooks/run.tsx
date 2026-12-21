@@ -208,6 +208,9 @@ export function registerRun(on: On) {
     const doing = await read($, activity)
     const open = await read($, expanded)
     await read($, minute)
+    // A file written before `finished` existed, or a bad time, shows no total.
+    const took = Date.parse(file.finished ?? '') - Date.parse(file.started)
+    const total = Number.isNaN(took) ? '' : elapsed(took)
     const now = await $.clock.now()
     const isMerged = (key: string) => file.tickets.some(t => t.key === key && t.state === 'merged')
     const toggle = (key: string) =>
@@ -258,7 +261,7 @@ export function registerRun(on: On) {
         <Box flexDirection="column">{file.tickets.map(row)}</Box>
         <Box gap="sm">
           <Text>{file.branch}</Text>
-          {file.state === 'done' ? <Text color="success">done</Text> : (
+          {file.state === 'done' ? <Text color="success">done{total ? `, ${total}` : ''}</Text> : (
             <Text dimColor>{file.state === 'paused' ? 'paused, ' : ''}{elapsed(now - Date.parse(file.started))}</Text>
           )}
           <Text>

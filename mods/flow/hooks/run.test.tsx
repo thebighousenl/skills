@@ -69,7 +69,7 @@ const ticket = (key: string, title: string, blockedBy: string[], more: Partial<R
 })
 
 const file = (tickets: RunTicket[], more: Partial<RunFile> = {}): RunFile => ({
-  version: 1, slug: 'shop', branch: 'feature/shop', started: '2026-12-21T10:00:00Z', state: 'running',
+  version: 1, slug: 'shop', branch: 'feature/shop', started: '2026-12-21T10:00:00Z', finished: null, state: 'running',
   tickets, review: { state: 'waiting', findings: null }, finalPr: null, ...more,
 })
 
@@ -100,9 +100,9 @@ const SEQUENCE: [string, RunFile, string[], string][] = [
   ['review running', file([MERGED_1, MERGED_2, MERGED_3], { review: { state: 'running', findings: null } }),
     ['merged', 'PR #51', 'CI pass', '2 findings', 'merged', 'PR #52', 'CI pass', '0 findings', 'merged', 'PR #53', 'CI pass', '0 findings',
       'feature/shop', '5m', 'comprehensive-review running'], 'implement-all 3/3'],
-  ['final PR', file([MERGED_1, MERGED_2, MERGED_3], { state: 'done', review: { state: 'done', findings: 4 }, finalPr: 60 }),
+  ['final PR', file([MERGED_1, MERGED_2, MERGED_3], { state: 'done', finished: '2026-12-21T12:05:00Z', review: { state: 'done', findings: 4 }, finalPr: 60 }),
     ['merged', 'PR #51', 'CI pass', '2 findings', 'merged', 'PR #52', 'CI pass', '0 findings', 'merged', 'PR #53', 'CI pass', '0 findings',
-      'feature/shop', 'done', 'comprehensive-review done, 4 findings', 'final PR #60'], ''],
+      'feature/shop', 'done, 2h 05m', 'comprehensive-review done, 4 findings', 'final PR #60'], ''],
 ]
 
 async function paneTexts($: Engine, surface: 'terminal' | 'desktop') {
@@ -137,7 +137,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     for (const [, run, texts, segment] of SEQUENCE) {
       await write($, world, JSON.stringify(run))
       expect(await paneTexts($, surface)).toEqual(texts)
-      expect(await statusLine($)).toBe(segment ? `mine${SEP}${segment}` : 'mine')
+      expect(await statusLine($)).toBe(['mine', 'shop', segment].filter(Boolean).join(SEP))
     }
   })
 
@@ -174,7 +174,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     await $.session.start({ cwd: TOP, surface, isInteractive: true })
     await $.skill.prompt({ skill: 'implement-all', text: 'ARGUMENTS: shop' })
     expect(await paneTexts($, surface)).toEqual(['run file unreadable'])
-    expect(await statusLine($)).toBe('mine')
+    expect(await statusLine($)).toBe(`mine${SEP}shop`)
     await write($, world, JSON.stringify({ ...file([MERGED_1]), version: 2 }))
     expect(await paneTexts($, surface)).toEqual(['run file unreadable'])
     await write($, world, JSON.stringify({ ...file([MERGED_1]), review: null }))
@@ -233,9 +233,9 @@ test('a finished run stays closed after a restart', async ($, on) => {
   expect(world.opened).toEqual([])
 })
 
-test('the run segment sits before the modes', async ($, on) => {
+test('the segments in order: user text, work, run, modes', async ($, on) => {
   const world: World = { mtime: 1, opened: [], run: JSON.stringify(file([MERGED_1, ticket('#2', 'Checkout', ['#1'])])), files: { '/home/u/.claude/concise-mode': 'on' } }
   engine(on, world, { [`run:${TOP}/.git`]: 'shop' })
   await $.session.start({ cwd: TOP, surface: 'terminal', isInteractive: true })
-  expect(await statusLine($)).toBe(`mine${SEP}implement-all 1/2${SEP}concise`)
+  expect(await statusLine($)).toBe(`mine${SEP}shop${SEP}implement-all 1/2${SEP}concise`)
 })

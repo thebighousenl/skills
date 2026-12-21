@@ -13,6 +13,7 @@ export type Band = {
   slug: string
   done: Step[]
   ticket?: number // from a ticket branch `<n>-<slug>`
+  title?: string // the ticket's title, from gh
   ticketCount?: string // done/total, when tickets.md lists tickets
   pr: Pr | null
   isGhUnavailable: boolean
@@ -38,6 +39,7 @@ export type RunFile = {
   slug: string
   branch: string
   started: string
+  finished: string | null // set when the run is done
   state: 'running' | 'paused' | 'done'
   tickets: RunTicket[]
   review: { state: 'waiting' | 'running' | 'done'; findings: number | null }

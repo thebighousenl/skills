@@ -13,3 +13,4 @@ jobs:
       - run: scripts/check-skills.sh
       - run: scripts/test-setup.sh
       - run: scripts/test-concise-hooks.sh
+      - run: scripts/test-run-file.sh

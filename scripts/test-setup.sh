@@ -98,6 +98,31 @@ run && fail "invalid settings should exit non-zero"
 [ "$(cat "$SET")" = '{oops' ] || fail "invalid settings changed"
 cp "$TMP/before" "$SET"
 
+# Mods.
+mod() { mkdir -p "$REPO/mods/$1/.claude-plugin" && echo '{}' >"$REPO/mods/$1/.claude-plugin/plugin.json"; }
+dirs() { jq -r '.env.CLAUDE_CODE_PLUGIN_DIRS // ""' "$SET"; }
+jq '.env = {"FOO":"1","CLAUDE_CODE_PLUGIN_DIRS":"/other/mod"}' "$TMP/before" >"$SET"
+mod flow
+mkdir -p "$REPO/mods/notes"
+run || fail "run with a mod"
+[ "$(dirs)" = "/other/mod:$REPO/mods/flow" ] || fail "mod not added after a foreign dir: $(dirs)"
+[ "$(jq -r .env.FOO "$SET")" = 1 ] || fail "other env var lost"
+[ "$(count alpha3)" = 1 ] || fail "hooks lost when adding a mod"
+
+rm -f "$SET.bak"
+run || fail "second mods run"
+[ "$(dirs)" = "/other/mod:$REPO/mods/flow" ] || fail "mod added twice: $(dirs)"
+[ -e "$SET.bak" ] && fail "backup written without a mods change"
+
+rm -rf "$REPO/mods/flow"
+run || fail "run after removing a mod"
+[ "$(dirs)" = /other/mod ] || fail "removed mod kept: $(dirs)"
+
+jq '.env = {"CLAUDE_CODE_PLUGIN_DIRS":"'"$REPO"'/mods/gone"}' "$TMP/before" >"$SET"
+run || fail "run with only a stale mod"
+jq -e 'has("env")' "$SET" >/dev/null && fail "empty env kept after removing the last mod"
+cp "$TMP/before" "$SET"
+
 # No jq on PATH: every tool but jq.
 mkdir "$TMP/bin"
 for t in /bin/* /usr/bin/*; do [ "$(basename "$t")" = jq ] || ln -sf "$t" "$TMP/bin/"; done

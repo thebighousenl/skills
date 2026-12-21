@@ -1,0 +1,6 @@
+{
+  "name": "flow",
+  "version": "0.1.0",
+  "description": "Shows the state of the skills' flow: for now, the modes on the status line",
+  "types": "./types/index.d.ts"
+}

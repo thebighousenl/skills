@@ -51,7 +51,8 @@ async function loadRun($: EngineInterface, slug: string, path: string) {
     if (stat.kind === 'file') stamp = String(stat.mtimeMs)
   } catch {}
   const old = await read($, run)
-  if (old?.path === path && old.stamp === stamp) return
+  // A reload keeps the atom but not `tick`, so an unchanged file still starts the clock.
+  if (old?.path === path && old.stamp === stamp) return syncTick($, old.file)
   let file: NonNullable<Run>['file'] = 'missing'
   if (stamp) {
     try {
@@ -62,6 +63,11 @@ async function loadRun($: EngineInterface, slug: string, path: string) {
   await update($, run, () => ({ slug, path, stamp, file, good: typeof file === 'object' ? undefined : good }))
   // Toasts come from what changed since the last good read; an unreadable file raises none.
   if (good && typeof file === 'object') await raise($, runToasts(good, file))
+  syncTick($, file)
+}
+
+// Ticks each minute while the run is going, so the elapsed time redraws.
+function syncTick($: EngineInterface, file: NonNullable<Run>['file']) {
   const isGoing = typeof file === 'object' && file.state !== 'done'
   if (isGoing && tick === null) tick = $.clock.every(60_000, () => void update($, minute, m => m + 1))
   if (!isGoing && tick !== null) {

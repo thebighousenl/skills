@@ -313,3 +313,23 @@ test('a resumed run raises nothing for what it found; an unreadable file raises 
   await write($, world, JSON.stringify(file([MERGED_1, MERGED_2], { state: 'done', finalPr: 60 })))
   expect(shown).toEqual(['✓ #2 Checkout merged into feature/shop (2/2)', '✓ /implement-all shop done, final PR #60'])
 })
+
+test('after a reload with an unchanged run file, the elapsed time still ticks', async ($, on) => {
+  const going = file([ticket('#1', 'Cart', [], { state: 'building' })])
+  const world: World = { mtime: 1, opened: [], run: JSON.stringify(going) }
+  const clock = engine(on, world, { [`run:${TOP}/.git`]: 'shop' })
+  // What the module stored before the reload: the run, read at this mtime. `tick` itself is gone.
+  on('state.get', (_, e) =>
+    (e as { key: string }).key === 'run'
+      ? { value: { value: { slug: 'shop', path: RUN, stamp: '1', file: going }, version: 1 } }
+      : { value: { value: undefined, version: 0 } },
+  )
+  const minutes: unknown[] = []
+  on('state.set', (_, e) => {
+    if ((e as { key: string }).key === 'minute') minutes.push((e as { value: unknown }).value)
+    return { value: { isSet: true, version: 2 } }
+  })
+  await $.session.start({ cwd: TOP, surface: 'terminal', isInteractive: true })
+  await clock.advance(60_000)
+  expect(minutes.length).toBeGreaterThan(0)
+})

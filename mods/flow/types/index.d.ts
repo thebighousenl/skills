@@ -3,7 +3,15 @@ export type Modes = { concise: boolean; ponytail: string | null }
 
 export type Step = 'spec' | 'reviewed' | 'committed' | 'tickets' | 'implement' | 'review' | 'PR'
 
-export type Pr = { number: number; state: 'OPEN' | 'CLOSED' | 'MERGED'; url: string }
+// The branch's PR, as the PR poll last read it: `head` is its head commit, `failing` its failing checks' names.
+export type Pr = {
+  number: number
+  state: 'OPEN' | 'CLOSED' | 'MERGED'
+  url: string
+  head: string
+  failing: string[]
+  comments: { id: string; author: string }[] // review comments and reviews other than approvals
+}
 
 // What gh said for `key` (repo, spec and branch): the spec's closed tickets and the branch's PR.
 export type Tracker = { key: string; isGhUnavailable: boolean; closed: number[]; pr: Pr | null } | null
@@ -47,7 +55,8 @@ export type RunFile = {
 }
 
 // The run file the pane follows; `stamp` is its mtime, empty when it does not exist.
-export type Run = { slug: string; path: string; stamp: string; file: RunFile | 'missing' | 'unreadable' } | null
+// `good` is the last readable file, so a change across an unreadable read still raises its toasts.
+export type Run = { slug: string; path: string; stamp: string; file: RunFile | 'missing' | 'unreadable'; good?: RunFile } | null
 
 declare module 'claude-code' {
   interface PluginState {

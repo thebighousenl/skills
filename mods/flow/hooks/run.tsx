@@ -3,6 +3,7 @@ import type { EngineInterface, On, Timer, ToolCallInput } from 'claude-code'
 
 import type { Axis, Run, RunFile, RunTicket } from '../types'
 import { findSlug, readRepo, slugKey } from './repo'
+import { raise, runToasts } from './toasts'
 
 const PANE = 'implement-all'
 const TITLE = '/implement-all'
@@ -57,7 +58,10 @@ async function loadRun($: EngineInterface, slug: string, path: string) {
       file = parse(await $.fs.read(path))
     } catch {}
   }
-  await update($, run, () => ({ slug, path, stamp, file }))
+  const good = old?.path === path ? (typeof old.file === 'object' ? old.file : old.good) : undefined
+  await update($, run, () => ({ slug, path, stamp, file, good: typeof file === 'object' ? undefined : good }))
+  // Toasts come from what changed since the last good read; an unreadable file raises none.
+  if (good && typeof file === 'object') await raise($, runToasts(good, file))
   const isGoing = typeof file === 'object' && file.state !== 'done'
   if (isGoing && tick === null) tick = $.clock.every(60_000, () => void update($, minute, m => m + 1))
   if (!isGoing && tick !== null) {

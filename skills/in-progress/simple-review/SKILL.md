@@ -23,8 +23,8 @@ Spawn one sub-agent. Give it the diff commands, the ticket key, the spec path an
 > - **Standards**: places the diff breaks a documented rule. Cite the file and the rule. Skip style the linter enforces and smells no rule names.
 > - **Spec**: requirements missing, partial or wrong, behaviour nobody asked for, and required behaviour no test covers. Quote the spec line.
 > - **Correctness**: bugs (edge cases, empty values, error paths), callers that now break, security, and data loss. Only what you can show.
-> Group the findings under these three headings. Say "none" for an empty one.
+> Group the findings under these three headings. Say "none" for an empty one. End with one line: `<N> findings, worst: <the worst one>`, or `0 findings`.
 
 ## 3. Verify and report
 
-Read the code behind each finding yourself and drop any you cannot confirm. Report under `## Standards`, `## Spec` and `## Correctness`, and end with one line: the number of findings and the worst one.
+Read the code behind each finding yourself and drop any you cannot confirm. Report under `## Standards`, `## Spec` and `## Correctness`, and end with that closing line, counting only the findings you kept. The `flow` mod reads it, so keep its form.

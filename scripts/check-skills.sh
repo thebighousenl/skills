@@ -46,4 +46,9 @@ while IFS=: read -r file ref; do
   [ -e "$(dirname "$file")/$path" ] || err "${file#$REPO/}: broken link $path"
 done < <(grep -roE '\]\(\.\.?/[^)]+' --include='*.md' "$REPO"/skills "$REPO"/docs "$REPO"/README.md "$REPO"/AGENTS.md "$REPO"/CLAUDE.md 2>/dev/null || true)
 
+# The flow mod parses simple-review's closing line: the rule its test quotes must stand in the skill word for word.
+rule="$(sed -n "s/^const CLOSING_RULE = '\(.*\)'$/\1/p" "$REPO/mods/flow/hooks/band.test.tsx")"
+[ -n "$rule" ] && grep -qF -- "$rule" "$REPO"/skills/*/simple-review/SKILL.md ||
+  err "simple-review: its closing line is not the one mods/flow/hooks/band.test.tsx parses"
+
 [ "$errors" -eq 0 ] && echo "ok: all skills pass" || exit 1

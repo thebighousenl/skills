@@ -5,11 +5,12 @@ import type { Band, Modes, Pr, Run, Step, Tracker } from '../types'
 import { findSlug, git, readFile, readRepo, slugKey } from './repo'
 import type { Repo } from './repo'
 import { registerRun, reloadRun, runSegment, startRun } from './run'
+import { prToasts, raise, registerToasts, reviewToasts, toPr } from './toasts'
 
 const modes = atom({ plugin: 'flow', key: 'modes' } as const, { concise: false, ponytail: null } as Modes)
 const band = atom({ plugin: 'flow', key: 'band' } as const, null as Band)
 const isBandHidden = atom({ plugin: 'flow', key: 'isBandHidden' } as const, false)
-// The PR poll's latest result is `tracker.pr`; the toasts (#38) and status line (#35) read it here.
+// The PR poll's latest result is `tracker.pr`; the toasts and the status line read it here.
 const tracker = atom({ plugin: 'flow', key: 'tracker' } as const, null as Tracker)
 // Set by a flow skill, so the next turn's end asks gh again.
 const isTrackerStale = atom({ plugin: 'flow', key: 'isTrackerStale' } as const, false)
@@ -107,10 +108,10 @@ async function readTracker($: EngineInterface, key: string, tickets: number[], b
   if (states.some(ran => ran?.exitCode !== 0 && !/could not resolve/i.test(ran?.stderr ?? ''))) return unavailable
   let pr: Pr | null = null
   if (branch) {
-    const ran = await gh($, ['pr', 'view', branch, '--json', 'number,state,url'])
+    const ran = await gh($, ['pr', 'view', branch, '--json', 'number,state,url,author,headRefOid,statusCheckRollup,reviews,comments'])
     if (ran?.exitCode === 0) {
       try {
-        pr = JSON.parse(ran.stdout) as Pr
+        pr = toPr(JSON.parse(ran.stdout))
       } catch {
         return unavailable
       }
@@ -120,7 +121,8 @@ async function readTracker($: EngineInterface, key: string, tickets: number[], b
   return { key, isGhUnavailable: false, closed, pr }
 }
 
-async function readBand($: EngineInterface, isTrackerDue: boolean): Promise<Band> {
+// `isPoll`: the PR poll asked, so what it finds did not happen in the user's own turn.
+async function readBand($: EngineInterface, isTrackerDue: boolean, isPoll: boolean): Promise<Band> {
   const repo = await readRepo($)
   if (repo === null) return null
   const branch = (await git($, ['branch', '--show-current'])) ?? ''
@@ -148,7 +150,9 @@ async function readBand($: EngineInterface, isTrackerDue: boolean): Promise<Band
   const tickets = listTickets(await readFile($, `${repo.specs}/${slug}/tickets.md`))
   if (tickets.length > 0) done.push('tickets')
   const known = await readTracker($, `${repo.common} ${slug} ${branch}`, tickets, branch, isTrackerDue)
+  const before = await read($, tracker)
   await update($, tracker, old => (JSON.stringify(old) === JSON.stringify(known) ? old : known))
+  await raise($, prToasts(before?.pr ?? null, known?.pr ?? null), !isPoll)
   // implement is done once every ticket is closed; until then it is current, as the first step not done.
   if (tickets.length > 0 && known?.closed.length === tickets.length) done.push('implement')
   if (((await $.store.get(reviewedKey(repo.common))) as string[] | undefined)?.includes(branch)) done.push('review')
@@ -170,16 +174,16 @@ async function rememberSlug($: EngineInterface, text: string) {
   if (repo && slug) await $.store.set(slugKey(repo.common), slug)
 }
 
-async function refresh($: EngineInterface, isTrackerDue = false) {
+async function refresh($: EngineInterface, isTrackerDue = false, isPoll = false) {
   const next = await readModes($)
   await update($, modes, old =>
     old.concise === next.concise && old.ponytail === next.ponytail ? old : next,
   )
-  const nextBand = await readBand($, isTrackerDue)
+  const nextBand = await readBand($, isTrackerDue, isPoll)
   await update($, band, old => (JSON.stringify(old) === JSON.stringify(nextBand) ? old : nextBand))
   // Polls only while the branch has an open PR and gh answers; a flow skill starts it again.
   const isPolling = nextBand?.pr?.state === 'OPEN' && !nextBand.isGhUnavailable
-  if (isPolling && poll === null) poll = $.clock.every(POLL_MS, () => void refresh($, true))
+  if (isPolling && poll === null) poll = $.clock.every(POLL_MS, () => void refresh($, true, true))
   if (!isPolling && poll !== null) {
     poll.cancel()
     poll = null
@@ -222,6 +226,7 @@ function modesText(m: Modes): string {
 
 export const register: Register = on => {
   registerRun(on)
+  registerToasts(on)
 
   on('session.start', async ($, e, next) => {
     const result = await next(e)
@@ -258,6 +263,8 @@ export const register: Register = on => {
       await update($, reviewing, () => null)
       if (e.status === 'completed') {
         await recordReview($, branch)
+        // A report to the main conversation is in front of the user.
+        await raise($, reviewToasts(e.text, branch, e.agentId), e.parentAgentId === undefined)
         await refresh($)
       }
     }

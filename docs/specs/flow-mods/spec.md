@@ -93,7 +93,7 @@ Two skills change to feed them. `/implement-all` writes a run file with each sta
   - `implement`: at least one ticket has a branch or PR. Current while not all tickets are done.
   - `review`: a review ran on the current branch. When `simple-review` or `comprehensive-review` reports, the mod records that branch as reviewed, kept across sessions. During `/implement-all` the run file says it.
   - `PR`: the state of the PR for the current branch.
-- **Tracker.** GitHub only, through `gh`, in this spec. Ticket states are cached and refreshed only after a flow skill ran or on the PR poll, not on every turn.
+- **Tracker.** GitHub only, through `gh`, in this spec. Ticket states are cached and refreshed only after a flow skill ran or on the PR poll, not on every turn. `gh` also runs once at session start, and when the branch or spec changes, so that the PR poll can begin on a branch that already has an open PR.
 - **Without `gh`.** When `gh` is missing, not logged in or offline, the band shows the steps it can read from files and git. The steps that need the tracker (`tickets`, `implement`, `PR`) show a dim `?` with "gh unavailable". The PR poll stops until the next flow skill runs. No error toasts. Nothing blocks.
 - **Next command.** Derived from the first step not done: `/to-spec`, `review-spec`, commit, `/to-tickets <slug>`, `/implement <slug>` or `/implement-all <slug>`, then the PR.
 

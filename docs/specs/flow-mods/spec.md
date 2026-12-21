@@ -164,7 +164,7 @@ Two skills change to feed them. `/implement-all` writes a run file with each sta
   - Toast keys: the same event twice, and once again after a reload, shows one toast.
   - The `simple-review` closing line is parsed from the line exactly as the skill writes it, so a change to the skill fails the test.
   - The ponytail flag: a test fails when ponytail's hook is active but the flag file is not where the mod reads it.
-- **glossary**: parsing a glossary in the documented format; matching with case and plural; no match inside another word; the once-per-session note; the file toast only for specs and files changed in the session.
+- **glossary**: parsing a glossary in the documented format; matching with case and plural; no match inside another word; the once-per-session note; the file toast only for changed repo files, not for ignored files or files outside the repo.
 - **`implement-all`**: run file writes are checked by `/implement-all` writing a valid file in a dry run on a throwaway repo, checked against the documented shape.
 - `scripts/test-setup.sh` covers loading the mods: added, re-run without change, removed.
 

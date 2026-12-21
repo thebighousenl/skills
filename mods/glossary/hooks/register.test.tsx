@@ -47,9 +47,9 @@ function engine(on: On, world: World) {
   on('process.run', (_, e) => {
     const path = e.argv.at(-1)!
     const rel = world.changed?.[path]
-    const stdout = e.argv[1] === 'status' ? (rel ? ` M ${rel}\n` : '') : `${TOP}\n`
+    const stdout = e.argv[1] === 'status' ? (rel ? ` M ${rel}\0` : '') : `${TOP}\n`
     return {
-      value: world.isGit === false
+      value: world.isGit === false || (e.argv[1] === 'status' && !path.startsWith(`${TOP}/`))
         ? { exitCode: 128, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false }
         : { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false },
     }
@@ -170,10 +170,15 @@ for (const surface of ['terminal', 'desktop'] as const) {
     await $.session.start({ cwd: TOP, surface, isInteractive: true })
     await $.tool.call({ tool: 'Write', file_path: SPEC, content: 'Add to cart.' } as never)
     await $.tool.call({ tool: 'Write', file_path: '/tmp/scratch.md', content: 'Add to cart.' } as never)
+    await $.tool.call({ tool: 'Write', file_path: `${TOP}/ignored.md`, content: 'Add to cart.' } as never)
+    await $.tool.call({ tool: 'Write', file_path: SPEC, content: 'a purchase', agentId: 'a1' } as never)
     await $.tool.call({ tool: 'Edit', file_path: SPEC, old_string: 'cart', new_string: 'order' } as never)
     world.isToolError = true
     await $.tool.call({ tool: 'Edit', file_path: SPEC, old_string: 'x', new_string: 'a purchase' } as never)
-    expect(toasts).toEqual(['"cart" in docs/specs/x/spec.md · means Order'])
+    world.isToolError = false
+    world.changed![FILE] = 'GLOSSARY.md'
+    await $.tool.call({ tool: 'Edit', file_path: FILE, old_string: 'x', new_string: '_Avoid_: cart' } as never)
+    expect(toasts).toEqual(['"cart" in docs/specs/x/spec.md · means Order', '"purchase" in docs/specs/x/spec.md · means Order'])
   })
 
   test(`while the pane cannot be placed, warnings come as toasts, on ${surface}`, async ($, on) => {

@@ -142,8 +142,9 @@ async function note($: EngineInterface, hits: Warning[]) {
 
 // A changed repo file, by git's path, or null: ignored, outside the repo, unchanged.
 async function changedFile($: EngineInterface, path: string) {
-  const line = await git($, ['status', '--porcelain', '--', path])
-  return line ? line.split('\n')[0]!.replace(/^\S+\s+/, '') : null
+  // -z: the path as is, never quoted.
+  const line = await git($, ['status', '--porcelain', '-z', '--', path])
+  return line ? line.split('\0')[0]!.replace(/^\S+\s+/, '') : null
 }
 
 export const register: Register = on => {
@@ -202,12 +203,13 @@ export const register: Register = on => {
   })
 
   // A write to the glossary shows at once; a change from outside (a checkout) at the next turn.
-  // An avoid word in the new text of a changed repo file gives a toast, after the write.
+  // An avoid word in the new text of a changed repo file gives a toast, after the write, a sub-agent's too.
+  // The glossary itself is skipped: its _Avoid_ lines name them.
   on('tool.call', async ($, e, next) => {
     const result = await next(e)
-    if (e.agentId !== undefined || (e.tool !== 'Write' && e.tool !== 'Edit')) return result
-    await refresh($)
-    if (!('result' in result) || result.isError) return result
+    if (e.tool !== 'Write' && e.tool !== 'Edit') return result
+    const where = e.agentId === undefined ? await refresh($) : await locate($)
+    if (!('result' in result) || result.isError || ('path' in where && where.path === e.file_path)) return result
     const added = e.tool === 'Write' ? e.content : e.new_string
     const hits = matchAvoid(added, await read($, entries))
     const file = hits.length > 0 ? await changedFile($, e.file_path) : null

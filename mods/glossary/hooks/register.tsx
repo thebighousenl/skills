@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Entry } from '../types'
+import type { Entry, Warning } from '../types'
 
 const PANE = 'glossary'
 const TITLE = 'Glossary'
@@ -11,6 +11,9 @@ const version = atom({ plugin: 'glossary', key: 'version' } as const, null as st
 const recent = atom({ plugin: 'glossary', key: 'recent' } as const, [] as string[])
 const lit = atom({ plugin: 'glossary', key: 'lit' } as const, [] as string[])
 const isClosed = atom({ plugin: 'glossary', key: 'isClosed' } as const, false)
+const warnings = atom({ plugin: 'glossary', key: 'warnings' } as const, [] as Warning[])
+const hasWarned = atom({ plugin: 'glossary', key: 'hasWarned' } as const, false)
+const noted = atom({ plugin: 'glossary', key: 'noted' } as const, [] as string[])
 
 // GLOSSARY-FORMAT.md: `**Term**: definition`, then an optional `_Avoid_: a, b` line.
 export function parseGlossary(text: string): Entry[] {
@@ -29,18 +32,29 @@ export function parseGlossary(text: string): Entry[] {
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-// Whole words, any case, with a simple plural (-s, -es). Returns the terms found, the last used first.
+// Whole words, any case, with a simple plural (-s, -es).
+const wordRe = (term: string) =>
+  new RegExp(`(?<![\\p{L}\\p{N}_])${term.split(/\s+/).map(escape).join('\\s+')}(?:e?s)?(?![\\p{L}\\p{N}_])`, 'giu')
+
+// Returns the terms found, the last used first.
 export function matchTerms(text: string, terms: string[]): string[] {
   const found: [string, number][] = []
   for (const term of terms) {
-    const words = term.split(/\s+/).map(escape).join('\\s+')
-    const re = new RegExp(`(?<![\\p{L}\\p{N}_])${words}(?:e?s)?(?![\\p{L}\\p{N}_])`, 'giu')
     let at = -1
-    for (const m of text.matchAll(re)) at = m.index ?? at
+    for (const m of text.matchAll(wordRe(term))) at = m.index ?? at
     if (at !== -1) found.push([term, at])
   }
   return found.sort((a, b) => b[1] - a[1]).map(([term]) => term)
 }
+
+// Each avoid word used, how often, and the term it stands for.
+export function matchAvoid(text: string, list: Entry[]): Warning[] {
+  return list
+    .flatMap(e => e.avoid.map(word => ({ word, term: e.term, count: [...text.matchAll(wordRe(word))].length })))
+    .filter(w => w.count > 0)
+}
+
+const say = (w: Warning) => `"${w.word}" used ${w.count}× · means ${w.term}`
 
 async function git($: EngineInterface, args: string[]): Promise<string | null> {
   try {
@@ -102,6 +116,37 @@ async function isOpen($: EngineInterface) {
   return (await $.ui.panes()).some(pane => pane.id === PANE && pane.isPlaced)
 }
 
+// Adds to the pane's warnings. The first of a session opens the pane; while it cannot be placed they come as toasts.
+async function warn($: EngineInterface, hits: Warning[]) {
+  const words = hits.map(h => h.word)
+  const before = await read($, warnings)
+  const next = hits.map(h => ({ ...h, count: h.count + (before.find(w => w.word === h.word)?.count ?? 0) }))
+  await update($, warnings, list => [...next, ...list.filter(w => !words.includes(w.word))])
+  const isFirst = !(await read($, hasWarned))
+  await update($, hasWarned, () => true)
+  if (await read($, isClosed)) return
+  let isPlaced = await isOpen($)
+  if (!isPlaced && isFirst) isPlaced = (await $.ui.open({ id: PANE, title: TITLE }).catch(() => ({ isPlaced: false }))).isPlaced
+  if (!isPlaced) for (const w of next) $.ui.toast(say(w))
+}
+
+// Tells Claude once per word per session.
+async function note($: EngineInterface, hits: Warning[]) {
+  const done = await read($, noted)
+  const fresh = hits.filter(h => !done.includes(h.word))
+  if (fresh.length === 0) return
+  await update($, noted, list => [...list, ...fresh.map(h => h.word)])
+  const text = fresh.map(h => `"${h.word}" is an avoid word in GLOSSARY.md: say "${h.term}" instead.`).join('\n')
+  await $.session.append({ message: { type: 'user', content: [{ type: 'text', text: `Glossary: ${text}` }] } })
+}
+
+// A changed repo file, by git's path, or null: ignored, outside the repo, unchanged.
+async function changedFile($: EngineInterface, path: string) {
+  // -z: the path as is, never quoted.
+  const line = await git($, ['status', '--porcelain', '-z', '--', path])
+  return line ? line.split('\0')[0]!.replace(/^\S+\s+/, '') : null
+}
+
 export const register: Register = on => {
   // Reads the glossary, but never opens the pane at session start.
   on('session.start', async ($, e, next) => {
@@ -149,13 +194,26 @@ export const register: Register = on => {
     }
     const text = e.message.content.map(block => (block.type === 'text' ? String(block.text) : '')).join('\n')
     await remember($, text)
+    const hits = matchAvoid(text, await read($, entries))
+    if (hits.length > 0) {
+      await warn($, hits)
+      if (isAnswer) await note($, hits)
+    }
     return result
   })
 
   // A write to the glossary shows at once; a change from outside (a checkout) at the next turn.
+  // An avoid word in the new text of a changed repo file gives a toast, after the write, a sub-agent's too.
+  // The glossary itself is skipped: its _Avoid_ lines name them.
   on('tool.call', async ($, e, next) => {
     const result = await next(e)
-    if (e.agentId === undefined && (e.tool === 'Write' || e.tool === 'Edit')) await refresh($)
+    if (e.tool !== 'Write' && e.tool !== 'Edit') return result
+    const where = e.agentId === undefined ? await refresh($) : await locate($)
+    if (!('result' in result) || result.isError || ('path' in where && where.path === e.file_path)) return result
+    const added = e.tool === 'Write' ? e.content : e.new_string
+    const hits = matchAvoid(added, await read($, entries))
+    const file = hits.length > 0 ? await changedFile($, e.file_path) : null
+    if (file) for (const w of hits) $.ui.toast(`"${w.word}" in ${file} · means ${w.term}`)
     return result
   })
   on('turn.complete', async ($, e, next) => {
@@ -169,8 +227,10 @@ export const register: Register = on => {
     const all = await read($, entries)
     const shining = await read($, lit)
     const shown = (await read($, recent)).flatMap(term => all.filter(entry => entry.term === term))
+    const warned = await read($, warnings)
     return (
       <Box flexDirection="column" gap="sm">
+        {warned.map(w => <Text color="warning">{say(w)}</Text>)}
         {shown.length === 0 && <Text dimColor>No glossary terms in the conversation yet.</Text>}
         {shown.map(entry =>
           shining.includes(entry.term) ? (

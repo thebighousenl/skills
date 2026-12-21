@@ -29,4 +29,10 @@ Show the gaps as numbered questions, at most five per batch, most important firs
 
 Write each answer into the right section, and remove its `TODO(open)`. When the user defers a question, leave its marker in place.
 
-Repeat from step 1 until no gaps are left, or the user stops. Report: the questions resolved, and any `TODO(open)` left.
+Repeat from step 1 until no gaps are left, or the user stops.
+
+## 4. Record
+
+Write `Reviewed: <today as YYYY-MM-DD>` on its own line under the spec's title, or update the date if the line is there. The `flow` band reads it: a later commit that changes the spec on a later day marks the review as to do again.
+
+Report: the questions resolved, and any `TODO(open)` left.

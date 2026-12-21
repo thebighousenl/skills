@@ -130,6 +130,16 @@ for (const surface of ['terminal', 'desktop'] as const) {
   })
 }
 
+test('a glossary changed outside a write is reread at the end of the turn', async ($, on) => {
+  const world: World = { file: { text: GLOSSARY, mtimeMs: 1 } }
+  engine(on, world)
+  on('turn.complete', () => ({ text: '' }))
+  await $.session.start({ cwd: TOP, surface: 'terminal', isInteractive: true })
+  world.file = { text: GLOSSARY.replace('One parcel', 'One box'), mtimeMs: 2 }
+  await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't', reason: 'answer' } as never)
+  expect((await pane($, 'terminal')).texts).toEqual(['Shipment', 'One box that leaves the warehouse.'])
+})
+
 test('/glossary opens and closes the pane, and once closed only /glossary brings it back', async ($, on) => {
   const { opened } = engine(on, { file: { text: GLOSSARY, mtimeMs: 1 } })
   await $.session.start({ cwd: TOP, surface: 'terminal', isInteractive: true })

@@ -84,6 +84,7 @@ async function refresh($: EngineInterface): Promise<Where> {
   await update($, entries, () => next)
   await update($, version, () => stamp)
   const terms = new Set(next.map(e => e.term))
+  // A new or changed entry goes on top even if unused, so its light shows: it was just agreed.
   await update($, recent, list => [...changed, ...list.filter(t => terms.has(t) && !changed.includes(t))])
   if (changed.length > 0) await update($, lit, list => [...new Set([...changed, ...list])])
   return stamp ? where : noGlossary(where)
@@ -131,7 +132,7 @@ export const register: Register = on => {
   on('skill.prompt', { skill: 'domain-modeling' }, async ($, e, next) => {
     const result = await next(e)
     const where = await refresh($)
-    if ('path' in where && !(await read($, isClosed))) void $.ui.open({ id: PANE, title: TITLE })
+    if ('path' in where && !(await read($, isClosed))) void $.ui.open({ id: PANE, title: TITLE }).catch(() => {})
     return result
   })
 

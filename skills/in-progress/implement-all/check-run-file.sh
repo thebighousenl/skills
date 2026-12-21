@@ -7,7 +7,8 @@ jq -e '
   def keys_are($k): type == "object" and (keys == ($k | sort));
   def str: type == "string";
   def str_or_null: . == null or str;
-  def utc: str and test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$");
+  # A real UTC moment in YYYY-MM-DDTHH:MM:SSZ: todate gives that shape, and normalises an impossible date or time to other text.
+  def utc: str and (. as $t | try (fromdate | todate == $t) catch false);
   def int_or_null: . == null or (type == "number" and . == floor and . >= 0);
   def finding: keys_are(["axis","text"]) and (.axis | IN("standards","spec","correctness")) and (.text | str);
   def ticket:

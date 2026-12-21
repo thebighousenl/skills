@@ -23,6 +23,13 @@ bad '.finished = "2026-12-21T12:05:00Z"'
 bad '.state = "done"'
 jq '.state = "done" | .finished = "2026-12-21T12:05:00Z"' "$EXAMPLE" > "$TMP/f.json"
 "$CHECK" "$TMP/f.json" || fail "finished run rejected"
+bad '.started = "2026-02-30T10:00:00Z"'
+bad '.started = "2026-02-29T10:00:00Z"'
+bad '.started = "2026-01-01T25:61:00Z"'
+bad '.started = "2026-01-01T10:00:60Z"'
+bad '.state = "done" | .finished = "2026-04-31T12:00:00Z"'
+jq '.started = "2028-02-29T10:00:00Z"' "$EXAMPLE" > "$TMP/f.json"
+"$CHECK" "$TMP/f.json" || fail "leap day rejected"
 bad '.tickets[0].state = "ci-failed"'
 bad '.tickets[0].ci = "green"'
 bad '.tickets[0].pr = "51"'

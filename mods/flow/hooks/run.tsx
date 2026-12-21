@@ -32,7 +32,11 @@ let tick: Timer | null = null
 function parse(text: string): RunFile | 'unreadable' {
   try {
     const file = JSON.parse(text) as RunFile
-    return file?.version === 1 && Array.isArray(file.tickets) && typeof file.review === 'object' ? file : 'unreadable'
+    // Enough of the shape that drawing cannot throw; check-run-file.sh holds writers to the rest.
+    const isTicket = (t: RunTicket) => Array.isArray(t?.findings) && Array.isArray(t.blockedBy)
+    const isOk = file?.version === 1 && Array.isArray(file.tickets) && file.tickets.every(isTicket) &&
+      typeof file.review === 'object' && file.review !== null && !Number.isNaN(Date.parse(file.started))
+    return isOk ? file : 'unreadable'
   } catch {
     return 'unreadable'
   }

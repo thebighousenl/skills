@@ -35,7 +35,7 @@ const NEXT: Record<Step, (b: NonNullable<Band>) => string> = {
   spec: () => '/to-spec',
   reviewed: () => 'review-spec',
   committed: () => 'commit the spec',
-  tickets: b => `/to-tickets ${b.slug}`,
+  tickets: b => `/to-tickets ${b.slug} or /implement ${b.slug}`,
   implement: b => `/implement-all ${b.slug}`,
   review: b => (b.ticket ? 'simple-review' : 'comprehensive-review'),
   PR: () => 'open the PR',
@@ -97,20 +97,32 @@ async function readTicket($: EngineInterface, repo: Repo, ticket: number, isDue:
 // The ticket numbers `tickets.md` lists, as `- #<n>: <title>`.
 const listTickets = (text: string | null) => [...(text ?? '').matchAll(/^[-*][ \t]+#(\d+)\b/gm)].map(m => Number(m[1]))
 
-// Whether a spec's `tickets.md` lists the ticket, so a branch like `2024-cleanup` is no ticket branch.
-async function isListed($: EngineInterface, repo: Repo, ticket: number) {
+// The spec whose `tickets.md` lists the ticket; '' when only another branch's history lists it; undefined when none does,
+// so a branch like `2024-cleanup` is no ticket branch.
+async function listedIn($: EngineInterface, repo: Repo, ticket: number): Promise<string | undefined> {
   let dirs
   try {
     dirs = (await $.fs.list(repo.specs)).filter(f => f.kind === 'dir')
   } catch {
-    return false
+    return undefined
   }
   for (const dir of dirs) {
-    if (listTickets(await readFile($, `${repo.specs}/${dir.name}/tickets.md`)).includes(ticket)) return true
+    if (listTickets(await readFile($, `${repo.specs}/${dir.name}/tickets.md`)).includes(ticket)) return dir.name
   }
   // `/implement` may commit `tickets.md` only on an earlier ticket's branch, so also ask any branch's history.
   const pattern = `^[-*][[:space:]]+#${ticket}([^0-9]|$)`
-  return !!(await git($, ['log', '--all', '-1', '--format=%H', '-E', `-G${pattern}`, '--', `${repo.specs}/*/tickets.md`]))
+  return (await git($, ['log', '--all', '-1', '--format=%H', '-E', `-G${pattern}`, '--', `${repo.specs}/*/tickets.md`])) ? '' : undefined
+}
+
+// `/implement-all` merges ticket PRs into `feature/<slug>`, which closes no issue: its run file says which merged.
+async function mergedInRun($: EngineInterface, repo: Repo, slug: string): Promise<number[]> {
+  try {
+    const file = JSON.parse((await readFile($, `${repo.common}/implement-all/${slug}.json`)) ?? 'null')
+    if (file?.version !== 1 || !Array.isArray(file.tickets)) return []
+    return file.tickets.filter((t: { state?: unknown }) => t?.state === 'merged').map((t: { key?: unknown }) => Number(String(t.key).replace(/^#/, '')))
+  } catch {
+    return []
+  }
 }
 
 // Ticket states and the branch's PR from gh. Only on a cache miss, after a flow skill, or by the PR poll.
@@ -142,12 +154,14 @@ async function readBand($: EngineInterface, isTrackerDue: boolean, isPoll: boole
   if (repo === null) return null
   const branch = (await git($, ['branch', '--show-current'])) ?? ''
   const number = Number(branch.match(/^(\d+)-/)?.[1]) || undefined
-  const ticket = number && (await isListed($, repo, number)) ? number : undefined
+  const listed = number ? await listedIn($, repo, number) : undefined
+  const ticket = listed !== undefined ? number : undefined
   const issue = ticket ? await readTicket($, repo, ticket, isTrackerDue) : undefined
   const slug =
     asSlug(branch.match(/^feature\/(.+)$/)?.[1]) ??
     issue?.slug ??
-    ((await $.store.get(slugKey(repo.common))) as string | undefined)
+    (listed || undefined) ??
+    ((await $.store.get(slugKey(repo.common, branch))) as string | undefined)
   if (!slug) return null
   const specFile = `${repo.specs}/${slug}/spec.md`
   const done: Step[] = []
@@ -169,16 +183,22 @@ async function readBand($: EngineInterface, isTrackerDue: boolean, isPoll: boole
   const before = await read($, tracker)
   await update($, tracker, old => (JSON.stringify(old) === JSON.stringify(known) ? old : known))
   await raise($, prToasts(before?.pr ?? null, known?.pr ?? null), !isPoll)
-  // implement is done once every ticket is closed; until then it is current, as the first step not done.
-  if (tickets.length > 0 && known?.closed.length === tickets.length) done.push('implement')
-  if (((await $.store.get(reviewedKey(repo.common))) as string[] | undefined)?.includes(branch)) done.push('review')
-  if (known?.pr?.state === 'OPEN' || known?.pr?.state === 'MERGED') done.push('PR')
+  const merged = await mergedInRun($, repo, slug)
+  const closed = tickets.filter(n => known?.closed.includes(n) || merged.includes(n))
+  // implement is done once every ticket is closed or merged; until then it is current, as the first step not done.
+  if (tickets.length > 0 && closed.length === tickets.length) done.push('implement')
+  const isReviewed = ((await $.store.get(reviewedKey(repo.common))) as string[] | undefined)?.includes(branch)
+  if (isReviewed) done.push('review')
+  const hasPr = known?.pr?.state === 'OPEN' || known?.pr?.state === 'MERGED'
+  if (hasPr) done.push('PR')
+  // A small spec, built whole by `/implement <slug>`, has no tickets: its review or PR shows it was built.
+  if (tickets.length === 0 && spec !== null && (isReviewed || hasPr)) done.push('tickets', 'implement')
   return {
     slug,
     done,
     ticket,
     title: issue?.title,
-    ticketCount: tickets.length > 0 ? `${known?.closed.length ?? 0}/${tickets.length}` : undefined,
+    ticketCount: tickets.length > 0 ? `${closed.length}/${tickets.length}` : undefined,
     pr: known?.pr ?? null,
     isGhUnavailable: known?.isGhUnavailable ?? false,
   }
@@ -187,7 +207,7 @@ async function readBand($: EngineInterface, isTrackerDue: boolean, isPoll: boole
 async function rememberSlug($: EngineInterface, text: string) {
   const repo = await readRepo($)
   const slug = repo && (await findSlug($, repo, text))
-  if (repo && slug) await $.store.set(slugKey(repo.common), slug)
+  if (repo && slug) await $.store.set(slugKey(repo.common, (await git($, ['branch', '--show-current'])) ?? ''), slug)
 }
 
 async function refresh($: EngineInterface, isTrackerDue = false, isPoll = false) {

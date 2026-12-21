@@ -8,7 +8,7 @@ Drafts I am trying out. Linked, so I can use them. They move to `engineering/` o
 
 ## Building
 
-- **[implement](./implement/SKILL.md)**: `/implement <ticket or slug>` implements one ticket on its own branch, runs `simple-review` once, and opens the MR or PR. User-invoked.
+- **[implement](./implement/SKILL.md)**: `/implement <ticket, slug or task>` implements one ticket, a spec without tickets, or a plain task on its own branch, runs `simple-review` once, and opens the MR or PR. User-invoked.
 - **[simple-review](./simple-review/SKILL.md)**: One reviewer covers standards, spec and correctness of one ticket's diff. Called by `/implement`. Model-invoked.
 - **[comprehensive-review](./comprehensive-review/SKILL.md)**: Full review since a fixed point: checks, then Standards (with smells), Spec and Correctness in three parallel sub-agents. Called by `/implement-all` before the final PR. Model-invoked.
 - **[implement-all](./implement-all/SKILL.md)**: `/implement-all <slug>` builds every ticket of a spec in order, each in a fresh sub-agent, merges each ticket PR into `feature/<slug>` once CI is green, and opens one PR into the default branch. User-invoked.

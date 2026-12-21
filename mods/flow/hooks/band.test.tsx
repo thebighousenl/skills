@@ -94,6 +94,10 @@ const DONE_TO_TICKETS = ['✓ spec', '✓ reviewed', '✓ committed']
 const issues = (...states: ('OPEN' | 'CLOSED')[]) =>
   Object.fromEntries(states.map((state, i) => [i + 1, { state, title: ['Cart', 'Checkout', 'Receipt'][i], body: 'Spec: docs/specs/shop/spec.md\nhttps://example.test/spec.md\n' }]))
 
+const RUN_FILE = `${TOP}/.git/implement-all/shop.json`
+// A run file whose tickets #1, #2, #3 are in these states; the band reads only version, key and state.
+const run = (...states: string[]) => JSON.stringify({ version: 1, tickets: states.map((state, i) => ({ key: `#${i + 1}`, state })) })
+
 const ALL_TODO = ['○ reviewed', '○ committed', '○ tickets', '○ implement', '○ review', '○ PR']
 
 // Repo state, then the band's texts: the slug, each step, and the next command. [] is no band.
@@ -110,22 +114,33 @@ const TABLE: [string, Repo, Record<string, unknown>, string[]][] = [
   ['reviewed, not committed yet', { branch: 'feature/shop', files: { [`${TOP}/CLAUDE.local.md`]: LOCAL, [SPEC]: REVIEWED } }, {},
     ['shop', '✓ spec', '✓ reviewed', '▸ committed', '○ tickets', '○ implement', '○ review', '○ PR', 'next: commit the spec']],
   ['reviewed, committed the same day', { branch: 'feature/shop', committedOn: '2026-12-20', files: { [`${TOP}/CLAUDE.local.md`]: LOCAL, [SPEC]: REVIEWED } }, {},
-    ['shop', '✓ spec', '✓ reviewed', '✓ committed', '▸ tickets', '○ implement', '○ review', '○ PR', 'next: /to-tickets shop']],
+    ['shop', '✓ spec', '✓ reviewed', '✓ committed', '▸ tickets', '○ implement', '○ review', '○ PR', 'next: /to-tickets shop or /implement shop']],
   ['reviewed, the review committed a day later', { branch: 'feature/shop', committedOn: '2026-12-21', isReviewCommit: true, files: { [`${TOP}/CLAUDE.local.md`]: LOCAL, [SPEC]: REVIEWED } }, {},
-    ['shop', '✓ spec', '✓ reviewed', '✓ committed', '▸ tickets', '○ implement', '○ review', '○ PR', 'next: /to-tickets shop']],
+    ['shop', '✓ spec', '✓ reviewed', '✓ committed', '▸ tickets', '○ implement', '○ review', '○ PR', 'next: /to-tickets shop or /implement shop']],
   ['a Reviewed: line below the title section does not count', { branch: 'feature/shop', files: { [`${TOP}/CLAUDE.local.md`]: LOCAL, [SPEC]: '# Shop\n\n## Problem\n\nReviewed: 2026-12-20\n' } }, {},
     ['shop', '✓ spec', '▸ reviewed', '○ committed', '○ tickets', '○ implement', '○ review', '○ PR', 'next: review-spec']],
   ['reviewed then changed', { branch: 'feature/shop', committedOn: '2026-12-21', files: { [`${TOP}/CLAUDE.local.md`]: LOCAL, [SPEC]: REVIEWED } }, {},
     ['shop', '✓ spec', '▸ reviewed', '✓ committed', '○ tickets', '○ implement', '○ review', '○ PR', 'next: review-spec']],
-  ['other branch, last slug kept', { branch: 'main', files: { [`${TOP}/CLAUDE.local.md`]: LOCAL, [SPEC]: '# Shop' } },
-    { [`slug:${TOP}/.git`]: 'shop' },
+  ['the slug kept for this branch', { branch: 'main', files: { [`${TOP}/CLAUDE.local.md`]: LOCAL, [SPEC]: '# Shop' } },
+    { [`slug:${TOP}/.git@main`]: 'shop' },
     ['shop', '✓ spec', '▸ reviewed', '○ committed', '○ tickets', '○ implement', '○ review', '○ PR', 'next: review-spec']],
+  ['a branch with no slug kept for it shows no other branch\'s spec', { branch: 'task/typo', files: { [`${TOP}/CLAUDE.local.md`]: LOCAL, [SPEC]: '# Shop' } },
+    { [`slug:${TOP}/.git@main`]: 'shop' }, []],
+  ['small spec built without tickets: reviewed, open PR', { branch: 'feature/shop', committedOn: '2026-12-20', files: { [`${TOP}/CLAUDE.local.md`]: LOCAL, [SPEC]: REVIEWED }, pr: { number: 7, state: 'OPEN' } },
+    { [`reviewed:${TOP}/.git`]: ['feature/shop'] },
+    ['shop', ...DONE_TO_TICKETS, '✓ tickets', '✓ implement', '✓ review', '✓ PR #7 open']],
+  ['tickets merged into the spec branch by /implement-all count as done', { branch: 'feature/shop', committedOn: '2026-12-20',
+    files: { ...SPLIT, [RUN_FILE]: run('merged', 'merged', 'building') }, issues: issues('OPEN', 'OPEN', 'OPEN') }, {},
+    ['shop', ...DONE_TO_TICKETS, '✓ tickets 2/3', '▸ implement', '○ review', '○ PR', 'next: /implement-all shop']],
+  ['every ticket merged into the spec branch: implement done', { branch: 'feature/shop', committedOn: '2026-12-20',
+    files: { ...SPLIT, [RUN_FILE]: run('merged', 'merged', 'merged') }, issues: issues('OPEN', 'OPEN', 'OPEN') }, {},
+    ['shop', ...DONE_TO_TICKETS, '✓ tickets 3/3', '✓ implement', '▸ review', '○ PR', 'next: comprehensive-review']],
   ['tickets with some done', { branch: 'feature/shop', committedOn: '2026-12-20', files: SPLIT, issues: issues('CLOSED', 'OPEN', 'OPEN') }, {},
     ['shop', ...DONE_TO_TICKETS, '✓ tickets 1/3', '▸ implement', '○ review', '○ PR', 'next: /implement-all shop']],
   ['all tickets done', { branch: 'feature/shop', committedOn: '2026-12-20', files: SPLIT, issues: issues('CLOSED', 'CLOSED', 'CLOSED') }, {},
     ['shop', ...DONE_TO_TICKETS, '✓ tickets 3/3', '✓ implement', '▸ review', '○ PR', 'next: comprehensive-review']],
   ['ticket branch, its spec from the ticket\'s spec line', { branch: '2-checkout', committedOn: '2026-12-20', files: SPLIT, issues: issues('CLOSED', 'OPEN', 'OPEN') },
-    { [`slug:${TOP}/.git`]: 'other' },
+    { [`slug:${TOP}/.git@2-checkout`]: 'other' },
     ['shop', '#2', ...DONE_TO_TICKETS, '✓ tickets 1/3', '▸ implement', '○ review', '○ PR', 'next: /implement-all shop']],
   ['ticket branch, reviewed, open PR', { branch: '2-checkout', committedOn: '2026-12-20', files: SPLIT, issues: issues('CLOSED', 'OPEN', 'OPEN'), pr: { number: 9, state: 'OPEN' } },
     { [`reviewed:${TOP}/.git`]: ['2-checkout'] },
@@ -139,23 +154,23 @@ const TABLE: [string, Repo, Record<string, unknown>, string[]][] = [
   ['no gh: the steps from files and git still show', { branch: 'feature/shop', committedOn: '2026-12-20', files: SPLIT, gh: false }, {},
     ['shop', ...DONE_TO_TICKETS, '? tickets', '? implement', '○ review', '? PR', 'gh unavailable', 'next: /implement-all shop']],
   ['no gh, spec not split yet: the tracker steps unknown', { branch: 'feature/shop', committedOn: '2026-12-20', files: { [`${TOP}/CLAUDE.local.md`]: LOCAL, [SPEC]: REVIEWED }, gh: false }, {},
-    ['shop', ...DONE_TO_TICKETS, '? tickets', '? implement', '○ review', '? PR', 'gh unavailable', 'next: /to-tickets shop']],
+    ['shop', ...DONE_TO_TICKETS, '? tickets', '? implement', '○ review', '? PR', 'gh unavailable', 'next: /to-tickets shop or /implement shop']],
   ['a ticket gh cannot find counts as open, not as gh unavailable', { branch: 'feature/shop', committedOn: '2026-12-20', files: { ...SPLIT, [TICKETS]: '- #1: Cart\n- #404: Gone\n' }, issues: issues('CLOSED') }, {},
     ['shop', ...DONE_TO_TICKETS, '✓ tickets 1/2', '▸ implement', '○ review', '○ PR', 'next: /implement-all shop']],
   ['a branch starting with digits no spec lists is no ticket branch: the last slug', { branch: '2024-cleanup', committedOn: '2026-12-20', files: SPLIT,
     issues: { ...issues('CLOSED', 'OPEN', 'OPEN'), 2024: { state: 'OPEN', title: 'Unrelated', body: 'Spec: docs/specs/other/spec.md' } } },
-    { [`slug:${TOP}/.git`]: 'shop' },
+    { [`slug:${TOP}/.git@2024-cleanup`]: 'shop' },
     ['shop', ...DONE_TO_TICKETS, '✓ tickets 1/3', '▸ implement', '○ review', '○ PR', 'next: /implement-all shop']],
   ['a branch starting with digits a spec lists is a ticket branch', { branch: '2024-cleanup', committedOn: '2026-12-20', files: { ...SPLIT, [TICKETS]: '- #2024: Cleanup\n' },
     issues: { 2024: { state: 'OPEN', title: 'Cleanup', body: 'Spec: docs/specs/shop/spec.md' } } },
-    { [`slug:${TOP}/.git`]: 'other' },
+    { [`slug:${TOP}/.git@2024-cleanup`]: 'other' },
     ['shop', '#2024', ...DONE_TO_TICKETS, '✓ tickets 0/1', '▸ implement', '○ review', '○ PR', 'next: /implement-all shop']],
   ['a ticket branch made from main, its tickets.md only on another branch', { branch: '3-receipt', committedOn: '2026-12-20', files: { [`${TOP}/CLAUDE.local.md`]: LOCAL, [SPEC]: REVIEWED },
     otherBranchTickets: [3], issues: { 3: { state: 'OPEN', title: 'Receipt', body: 'Spec: docs/specs/shop/spec.md' } } },
-    { [`slug:${TOP}/.git`]: 'other' },
-    ['shop', '#3', ...DONE_TO_TICKETS, '▸ tickets', '○ implement', '○ review', '○ PR', 'next: /to-tickets shop']],
+    { [`slug:${TOP}/.git@3-receipt`]: 'other' },
+    ['shop', '#3', ...DONE_TO_TICKETS, '▸ tickets', '○ implement', '○ review', '○ PR', 'next: /to-tickets shop or /implement shop']],
   ['no gh on a ticket branch: the last slug', { branch: '2-checkout', committedOn: '2026-12-20', files: SPLIT, gh: false },
-    { [`slug:${TOP}/.git`]: 'shop' },
+    { [`slug:${TOP}/.git@2-checkout`]: 'shop' },
     ['shop', '#2', ...DONE_TO_TICKETS, '? tickets', '? implement', '○ review', '? PR', 'gh unavailable', 'next: /implement-all shop']],
 ]
 
@@ -244,7 +259,7 @@ test('gh runs on a cache miss and after a flow skill, not on every turn or while
 
 test('a branch starting with digits no spec lists asks gh nothing about that number', async ($, on) => {
   const r: Repo = { branch: '2024-cleanup', committedOn: '2026-12-20', files: SPLIT, issues: issues('CLOSED', 'OPEN', 'OPEN'), ghCalls: [] }
-  repo(on, r, { [`slug:${TOP}/.git`]: 'shop' })
+  repo(on, r, { [`slug:${TOP}/.git@2024-cleanup`]: 'shop' })
   await $.session.start({ cwd: TOP, surface: 'terminal', isInteractive: true })
   expect(r.ghCalls!.length).toBeGreaterThan(0)
   expect(r.ghCalls!.filter(c => c.startsWith('issue view 2024 '))).toEqual([])
@@ -270,7 +285,7 @@ test('the PR poll runs every 5 minutes while the PR is open, and stops after it 
 test('the PR poll stops when gh fails, and a ticket branch asks for its spec line once', async ($, on) => {
   const clock = mock.clock(on)
   const r: Repo = { branch: '2-checkout', committedOn: '2026-12-20', files: SPLIT, issues: issues('CLOSED', 'OPEN', 'OPEN'), pr: { number: 9, state: 'OPEN' }, ghCalls: [] }
-  repo(on, r, { [`slug:${TOP}/.git`]: 'shop' })
+  repo(on, r, { [`slug:${TOP}/.git@2-checkout`]: 'shop' })
   on('turn.complete', (_, e) => ({ text: e.answer }))
   r.issues![2]!.body = 'no spec line'
   await $.session.start({ cwd: TOP, surface: 'terminal', isInteractive: true })
@@ -352,7 +367,7 @@ const LINES: [string, Repo, Record<string, unknown>, string, string][] = [
   ['ticket branch, with its title', { branch: '2-checkout', committedOn: '2026-12-20', files: SPLIT, issues: issues('CLOSED', 'OPEN', 'OPEN') }, {},
     'shop · #2 Checkout', 'shop · #2 Checkout · ▸ implement'],
   ['no gh on a ticket branch: no title, the step unknown', { branch: '2-checkout', committedOn: '2026-12-20', files: SPLIT, gh: false },
-    { [`slug:${TOP}/.git`]: 'shop' }, 'shop · #2', 'shop · #2 · ? implement'],
+    { [`slug:${TOP}/.git@2-checkout`]: 'shop' }, 'shop · #2', 'shop · #2 · ? implement'],
   ['no gh, the title kept from an earlier fetch', { branch: '2-checkout', committedOn: '2026-12-20', files: SPLIT, gh: false },
     { [`slug:${TOP}/.git#2`]: 'shop', [`title:${TOP}/.git#2`]: 'Checkout' }, 'shop · #2 Checkout', 'shop · #2 Checkout · ? implement'],
   ['a title with control characters is cleaned', { branch: '2-checkout', committedOn: '2026-12-20', files: SPLIT, issues: { ...issues('CLOSED', 'OPEN', 'OPEN'), 2: { state: 'OPEN', title: 'Check\x1b[2Jout', body: 'Spec: docs/specs/shop/spec.md' } } }, {},
@@ -362,10 +377,10 @@ const LINES: [string, Repo, Record<string, unknown>, string, string][] = [
   ['no current spec: nothing added', { files: { [`${TOP}/CLAUDE.local.md`]: LOCAL } }, {}, 'mine', 'mine'],
   ['in a worktree, CLAUDE.local.md is read from the main checkout', { worktree: '/w', branch: 'feature/shop', files: { [`${TOP}/CLAUDE.local.md`]: LOCAL, '/w/docs/specs/shop/spec.md': '# Shop\n' }, gh: false }, {},
     'shop', 'shop · ▸ reviewed'],
-  ['a spec line naming .. is no slug', { branch: '2-checkout', committedOn: '2026-12-20', files: SPLIT, issues: { 2: { state: 'OPEN', title: 'Checkout', body: 'Spec: docs/specs/../spec.md' } } }, {},
-    'mine', 'mine'],
-  ['a spec line with an escape is no slug', { branch: '2-checkout', committedOn: '2026-12-20', files: SPLIT, issues: { 2: { state: 'OPEN', title: 'Checkout', body: 'Spec: docs/specs/sh\x1b[8mop/spec.md' } } }, {},
-    'mine', 'mine'],
+  ['a spec line naming .. is no slug: the spec comes from tickets.md', { branch: '2-checkout', committedOn: '2026-12-20', files: SPLIT, issues: { 2: { state: 'OPEN', title: 'Checkout', body: 'Spec: docs/specs/../spec.md' } } }, {},
+    'shop · #2 Checkout', 'shop · #2 Checkout · ? implement'],
+  ['a spec line with an escape is no slug: the spec comes from tickets.md', { branch: '2-checkout', committedOn: '2026-12-20', files: SPLIT, issues: { 2: { state: 'OPEN', title: 'Checkout', body: 'Spec: docs/specs/sh\x1b[8mop/spec.md' } } }, {},
+    'shop · #2 Checkout', 'shop · #2 Checkout · ? implement'],
 ]
 
 for (const [name, state, store, shown, hidden] of LINES) {

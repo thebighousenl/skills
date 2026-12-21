@@ -30,7 +30,8 @@ export async function readRepo($: EngineInterface) {
 
 export type Repo = NonNullable<Awaited<ReturnType<typeof readRepo>>>
 
-export const slugKey = (common: string) => `slug:${common}`
+// Kept per branch, so a branch that never ran a flow skill shows no other branch's spec.
+export const slugKey = (common: string, branch: string) => `slug:${common}@${branch}`
 
 // A slug is kebab-case, so one from a branch or an issue body can neither leave the specs folder nor carry escapes.
 export const asSlug = (text: string | undefined) => (text && /^[a-z0-9][a-z0-9-]*$/i.test(text) ? text : undefined)

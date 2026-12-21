@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, On, Timer, ToolCallInput } from 'claude-code'
 
 import type { Axis, Run, RunFile, RunTicket } from '../types'
-import { findSlug, readRepo, slugKey } from './repo'
+import { findSlug, git, readRepo, slugKey } from './repo'
 import { raise, runToasts } from './toasts'
 
 const PANE = 'implement-all'
@@ -83,7 +83,7 @@ async function openRun($: EngineInterface, slug?: string) {
   const chosen =
     slug ??
     ((await $.store.get(runKey(repo.common))) as string | undefined) ??
-    ((await $.store.get(slugKey(repo.common))) as string | undefined)
+    ((await $.store.get(slugKey(repo.common, (await git($, ['branch', '--show-current'])) ?? ''))) as string | undefined)
   if (!chosen) return repo
   await loadRun($, chosen, `${repo.common}/implement-all/${chosen}.json`)
   return repo

@@ -30,6 +30,12 @@ export type Repo = NonNullable<Awaited<ReturnType<typeof readRepo>>>
 
 export const slugKey = (common: string) => `slug:${common}`
 
+// A slug is kebab-case, so one from a branch or an issue body can neither leave the specs folder nor carry escapes.
+export const asSlug = (text: string | undefined) => (text && /^[a-z0-9][a-z0-9-]*$/i.test(text) ? text : undefined)
+
+// Text from GitHub, without the control characters that would reach the terminal.
+export const printable = (text: string) => text.replace(/[\x00-\x1f\x7f]/g, '')
+
 // The engine appends a skill's arguments as `ARGUMENTS: …`; the last word there naming a spec folder is the slug.
 export async function findSlug($: EngineInterface, repo: Repo, text: string) {
   const at = text.lastIndexOf('ARGUMENTS:')

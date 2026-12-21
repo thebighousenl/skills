@@ -1,7 +1,7 @@
 import type { EngineInterface, On } from 'claude-code'
 
 import type { Pr, RunFile } from '../types'
-import { readRepo } from './repo'
+import { printable, readRepo } from './repo'
 
 // needs: `?`, stays, with a sound. failed: `✗`, the same. done: `✓`, fades, silent.
 export type Toast = { key: string; kind: 'needs' | 'failed' | 'done'; text: string }
@@ -99,7 +99,7 @@ export function toPr(json: GhPr): Pr {
     head: json.headRefOid ?? '',
     failing: (json.statusCheckRollup ?? [])
       .filter(c => FAILED.has(c.conclusion ?? '') || FAILED.has(c.state ?? ''))
-      .map(c => c.name ?? c.context ?? 'a check'),
+      .map(c => printable(c.name ?? c.context ?? 'a check')),
     comments: notes.map(n => ({ id: n.id, author: n.author?.login ?? 'someone' })),
   }
 }

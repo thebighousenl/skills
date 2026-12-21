@@ -336,6 +336,10 @@ const LINES: [string, Repo, Record<string, unknown>, string, string][] = [
   ['every step done: no step', { branch: 'feature/shop', committedOn: '2026-12-20', files: SPLIT, issues: issues('CLOSED', 'CLOSED', 'CLOSED'), pr: { number: 12, state: 'OPEN' } },
     { [`reviewed:${TOP}/.git`]: ['feature/shop'] }, 'shop', 'shop'],
   ['no current spec: nothing added', { files: { [`${TOP}/CLAUDE.local.md`]: LOCAL } }, {}, 'mine', 'mine'],
+  ['a spec line naming .. is no slug', { branch: '2-checkout', committedOn: '2026-12-20', files: SPLIT, issues: { 2: { state: 'OPEN', title: 'Checkout', body: 'Spec: docs/specs/../spec.md' } } }, {},
+    'mine', 'mine'],
+  ['a spec line with an escape is no slug', { branch: '2-checkout', committedOn: '2026-12-20', files: SPLIT, issues: { 2: { state: 'OPEN', title: 'Checkout', body: 'Spec: docs/specs/sh\x1b[8mop/spec.md' } } }, {},
+    'mine', 'mine'],
 ]
 
 for (const [name, state, store, shown, hidden] of LINES) {

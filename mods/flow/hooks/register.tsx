@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, Timer } from 'claude-code'
 
 import type { Band, Modes, Pr, Run, Step, Tracker } from '../types'
-import { findSlug, git, readFile, readRepo, slugKey } from './repo'
+import { asSlug, findSlug, git, printable, readFile, readRepo, slugKey } from './repo'
 import type { Repo } from './repo'
 import { registerRun, reloadRun, runSegment, startRun } from './run'
 import { prToasts, raise, registerToasts, reviewToasts, toPr } from './toasts'
@@ -87,10 +87,9 @@ async function readTicket($: EngineInterface, repo: Repo, ticket: number, isDue:
   try {
     if (ran?.exitCode === 0) issue = JSON.parse(ran.stdout)
   } catch {}
-  const slug = issue.body?.match(/^Spec:[ \t]*\S*?([^/\s]+)\/spec\.md[ \t]*$/m)?.[1]
+  const slug = asSlug(issue.body?.match(/^Spec:[ \t]*\S*?([^/\s]+)\/spec\.md[ \t]*$/m)?.[1])
   if (slug) await $.store.set(keys.slug, slug)
-  // Control characters in a title would reach the terminal through the status line.
-  const title = issue.title?.replace(/[\x00-\x1f\x7f]/g, '')
+  const title = issue.title && printable(issue.title)
   if (title) await $.store.set(keys.title, title)
   return { slug: slug ?? kept.slug, title: title || kept.title }
 }
@@ -129,7 +128,7 @@ async function readBand($: EngineInterface, isTrackerDue: boolean, isPoll: boole
   const ticket = Number(branch.match(/^(\d+)-/)?.[1]) || undefined
   const issue = ticket ? await readTicket($, repo, ticket, isTrackerDue) : undefined
   const slug =
-    branch.match(/^feature\/(.+)$/)?.[1] ??
+    asSlug(branch.match(/^feature\/(.+)$/)?.[1]) ??
     issue?.slug ??
     ((await $.store.get(slugKey(repo.common))) as string | undefined)
   if (!slug) return null

@@ -122,12 +122,12 @@ jq '.env = {"CLAUDE_CODE_PLUGIN_DIRS":"'"$REPO"'/mods/gone"}' "$TMP/before" >"$S
 run || fail "run with only a stale mod"
 jq -e 'has("env")' "$SET" >/dev/null && fail "empty env kept after removing the last mod"
 
-# A moved or re-cloned repo leaves dead entries; living ones of other checkouts stay.
+# A moved or re-cloned repo leaves dead entries; living ones of other checkouts, and dead ones of mods we do not ship, stay.
 mod flow
 mkdir -p "$TMP/live/mods/flow"
-jq --arg d "$TMP/old/place/mods/flow:$TMP/live/mods/flow:/other/mod:$REPO/mods/flow" '.env = {"CLAUDE_CODE_PLUGIN_DIRS":$d}' "$TMP/before" >"$SET"
+jq --arg d "$TMP/old/place/mods/flow:$TMP/old/place/mods/unshipped:$TMP/live/mods/flow:/other/mod:$REPO/mods/flow" '.env = {"CLAUDE_CODE_PLUGIN_DIRS":$d}' "$TMP/before" >"$SET"
 run || fail "run with a dead mod path"
-[ "$(dirs)" = "$TMP/live/mods/flow:/other/mod:$REPO/mods/flow" ] || fail "dead mod path kept or living one lost: $(dirs)"
+[ "$(dirs)" = "$TMP/old/place/mods/unshipped:$TMP/live/mods/flow:/other/mod:$REPO/mods/flow" ] || fail "dead mod path kept or living one lost: $(dirs)"
 rm -rf "$REPO/mods/flow"
 cp "$TMP/before" "$SET"
 

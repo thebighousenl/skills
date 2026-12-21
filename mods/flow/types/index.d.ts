@@ -18,6 +18,35 @@ export type Band = {
   isGhUnavailable: boolean
 } | null
 
+// The run file, as skills/in-progress/implement-all/RUN-FILE.md documents it.
+export type Axis = 'standards' | 'spec' | 'correctness'
+export type RunTicket = {
+  key: string
+  title: string
+  blockedBy: string[]
+  state: 'waiting' | 'building' | 'question' | 'ci' | 'fixing-ci' | 'merged' | 'failed' | 'paused'
+  pr: number | null
+  ci: 'pass' | 'fail' | null
+  findings: { axis: Axis; text: string }[]
+  worst: string | null
+  changed: string | null
+  open: string | null
+  question: string | null
+}
+export type RunFile = {
+  version: 1
+  slug: string
+  branch: string
+  started: string
+  state: 'running' | 'paused' | 'done'
+  tickets: RunTicket[]
+  review: { state: 'waiting' | 'running' | 'done'; findings: number | null }
+  finalPr: number | null
+}
+
+// The run file the pane follows; `stamp` is its mtime, empty when it does not exist.
+export type Run = { slug: string; path: string; stamp: string; file: RunFile | 'missing' | 'unreadable' } | null
+
 declare module 'claude-code' {
   interface PluginState {
     flow: {
@@ -27,6 +56,11 @@ declare module 'claude-code' {
       tracker: Tracker
       isTrackerStale: boolean
       reviewing: string | null
+      run: Run
+      activity: Record<string, string>
+      agents: Record<string, string>
+      expanded: string[]
+      minute: number
     }
   }
 }

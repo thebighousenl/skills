@@ -108,7 +108,9 @@ async function isListed($: EngineInterface, repo: Repo, ticket: number) {
   for (const dir of dirs) {
     if (listTickets(await readFile($, `${repo.specs}/${dir.name}/tickets.md`)).includes(ticket)) return true
   }
-  return false
+  // `/implement` may commit `tickets.md` only on an earlier ticket's branch, so also ask any branch's history.
+  const pattern = `^[-*][[:space:]]+#${ticket}([^0-9]|$)`
+  return !!(await git($, ['log', '--all', '-1', '--format=%H', '-E', `-G${pattern}`, '--', `${repo.specs}/*/tickets.md`]))
 }
 
 // Ticket states and the branch's PR from gh. Only on a cache miss, after a flow skill, or by the PR poll.

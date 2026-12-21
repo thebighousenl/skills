@@ -6,7 +6,7 @@ Chains of skills that hand work to each other. A flow crosses buckets, so it liv
 
 Start here when: there is an idea or a problem, but no ticket yet.
 
-[`/setup-tracker`](../skills/engineering/setup-tracker/SKILL.md) (once per repo) → [`research`](../skills/engineering/research/SKILL.md) (optional) → [`/to-spec`](../skills/engineering/to-spec/SKILL.md) → [`review-spec`](../skills/engineering/review-spec/SKILL.md) → commit the spec → [`/to-tickets <slug>`](../skills/engineering/to-tickets/SKILL.md) → [`/implement <ticket or slug>`](../skills/engineering/implement/SKILL.md), which runs [`review`](../skills/engineering/review/SKILL.md) once and fixes its findings before opening the PR. See [ADR 0002](./adr/0002-specs-in-repo-tickets-in-tracker.md). To build the whole spec in one run, use [`/implement-all <slug>`](../skills/in-progress/implement-all/SKILL.md) instead: it runs `/implement` per ticket on `feature/<slug>` and opens one PR for you to merge. See [ADR 0006](./adr/0006-implement-all-merges-into-a-spec-branch.md).
+[`/setup-tracker`](../skills/engineering/setup-tracker/SKILL.md) (once per repo) → [`research`](../skills/engineering/research/SKILL.md) (optional) → [`/to-spec`](../skills/engineering/to-spec/SKILL.md) → [`review-spec`](../skills/engineering/review-spec/SKILL.md) → commit the spec → [`/to-tickets <slug>`](../skills/engineering/to-tickets/SKILL.md) → [`/implement <ticket or slug>`](../skills/in-progress/implement/SKILL.md), which runs [`simple-review`](../skills/in-progress/simple-review/SKILL.md) once and fixes its findings before opening the PR. See [ADR 0002](./adr/0002-specs-in-repo-tickets-in-tracker.md). To build the whole spec in one run, use [`/implement-all <slug>`](../skills/in-progress/implement-all/SKILL.md) instead: it runs `/implement` per ticket on `feature/<slug>`, then [`comprehensive-review`](../skills/in-progress/comprehensive-review/SKILL.md) on the whole feature, and opens one PR with its findings for you to merge. See [ADR 0006](./adr/0006-implement-all-merges-into-a-spec-branch.md).
 
 ## Big idea
 
@@ -18,12 +18,13 @@ Start here when: the idea is too big or too foggy to grill into a spec in one se
 
 Start here when: a ticket already exists, but has no spec.
 
-[`/ticket-to-spec <key>`](../skills/engineering/ticket-to-spec/SKILL.md) → commit the spec → [`/implement <key>`](../skills/engineering/implement/SKILL.md), or [`/to-tickets <slug>`](../skills/engineering/to-tickets/SKILL.md) when it is too big for one run. See [ADR 0003](./adr/0003-specs-for-existing-tickets.md).
+[`/ticket-to-spec <key>`](../skills/engineering/ticket-to-spec/SKILL.md) → commit the spec → [`/implement <key>`](../skills/in-progress/implement/SKILL.md), or [`/to-tickets <slug>`](../skills/engineering/to-tickets/SKILL.md) when it is too big for one run. See [ADR 0003](./adr/0003-specs-for-existing-tickets.md).
 
 ## Overlaps
 
 Plugin and built-in skills that do a similar job to mine.
 
-- **`/review` vs `/code-review`**: `/review` checks a change against this repo's standards and its spec. `/code-review` hunts for correctness bugs only, without the spec.
+- **`comprehensive-review` vs `simple-review`**: `comprehensive-review` runs the checks and three parallel reviewers, smells included, for a whole feature. `simple-review` runs one reviewer, without checks or smells, for one ticket.
+- **`comprehensive-review` vs `/code-review`**: `comprehensive-review` checks a change against this repo's standards and its spec. `/code-review` hunts for correctness bugs only, without the spec.
 - **`/implement` vs `/ship`**: `/implement` builds one ticket from its spec and opens the PR. `/ship` starts from work already done: it commits, opens the PR and watches it until it is merged.
 - **`/implement` vs `/implement-all`**: `/implement` builds one ticket and opens its PR into the default branch. `/implement-all` builds every ticket of a spec, merges each into `feature/<slug>`, and opens one PR into the default branch.

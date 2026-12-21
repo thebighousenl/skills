@@ -12,7 +12,7 @@ Call the Skill tool with "issue-tracker" before the first tracker call, and foll
 
 ## 1. Pick the ticket
 
-- **A ticket key:** fetch it, state its title, and read the spec its description points to.
+- **A ticket key:** fetch it, state its title, and find the spec its description points to. Read only what the ticket needs: list the headings with `grep -n '^#' spec.md`, then read those sections with `sed -n`.
 - **A spec slug:** read `<specs>/<slug>/tickets.md`, then list the tickets that are not done and have no open blocker. Ask the user which one to take, recommending the first.
 
 If the ticket still has open blockers, say which, and ask before you go on.
@@ -25,13 +25,17 @@ If the ticket still has open blockers, say which, and ask before you go on.
 
 ## 3. Build
 
-- Build only what this ticket delivers. Follow the spec's decisions. If the spec is wrong or silent on something that matters, stop and ask: do not quietly decide.
-- Write tests at the seams the spec names. Run single test files often, and the typecheck and the full test suite at the end.
-- Commit in small steps. Each commit message starts with the ticket key.
+- Build only what this ticket delivers. Follow the spec's decisions. If the spec is wrong, silent or contradicts itself on something that matters, stop and ask before you write code for it. Do not pick a reading and carry on.
+- Write tests at the seams the spec names.
+- Work in few, large steps, because every step re-reads the whole conversation:
+  - Read all the files you need in one message, with parallel calls.
+  - Write a new file whole in one call.
+  - Per slice, test and commit in one Bash call: `<tests> && git add -A && git commit -m "<key> …"`.
+- Run the typecheck and the full test suite at the end.
 
 ## 4. Review and fix
 
-- Call the Skill tool with `review`, with the default branch as the fixed point.
+- Call the Skill tool with `simple-review`, with the default branch as the fixed point, the ticket key and the spec path.
 - Fix every finding you agree with. Rerun the typecheck and the full test suite, and commit the fixes with the ticket key.
 - One round only: do not review again. List findings you did not fix, with the reason, under "left open".
 

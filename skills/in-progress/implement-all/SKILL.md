@@ -35,7 +35,7 @@ Call the Skill tool with "issue-tracker" before the first tracker call, and foll
    > - The ticket is `<key>`. Skip choosing a ticket.
    > - Wherever it says "default branch", use `feature/<slug>`: branch from it, review against it, and open the PR into it.
    > - Jira transitions are already approved: move the ticket to `in progress` without asking, and do not move it to `in review`.
-   > - If the spec is wrong or silent on something that matters, do not decide. Stop and return `QUESTION:`, the question, two or three options, and the one you recommend, with why.
+   > - If the spec is wrong, silent or contradicts itself on something that matters, stop before you write code for it. Do not pick a reading and carry on. Return `QUESTION:`, the question, two or three options, and the one you recommend, with why.
    > - Otherwise return: the PR number and link, what changed, how it was tested, and anything left open.
 2. If it returns a `QUESTION:`, ask the user with the AskUserQuestion tool, recommendation first. Send the answer to the same sub-agent with SendMessage. If the answer changes the spec, the sub-agent updates `spec.md` and commits it on its branch.
 3. Wait for CI on the PR: `gh pr checks <n> --watch`, or on GitLab the MR's pipeline. If it fails, send the failing output to the same sub-agent to fix and push, once. If it fails again, pause and ask the user.
@@ -44,7 +44,8 @@ Call the Skill tool with "issue-tracker" before the first tracker call, and foll
 
 ## 4. Final PR
 
-- Open one PR from `feature/<slug>` into the default branch, as the issue-tracker skill says. On GitHub, the body starts with a `Closes #<n>` line per ticket. Then the spec line, and a list of the ticket PRs with one line each.
+- Call the Skill tool with `comprehensive-review`, with the default branch as the fixed point. Do not fix its findings.
+- Open one PR from `feature/<slug>` into the default branch, as the issue-tracker skill says. On GitHub, the body starts with a `Closes #<n>` line per ticket. Then the spec line, a list of the ticket PRs with one line each, and the review's findings under `## Review findings`.
 - Jira: move every ticket to `in review`.
 - Report: the final PR link, the ticket PRs, and everything left open, grouped by ticket.
 

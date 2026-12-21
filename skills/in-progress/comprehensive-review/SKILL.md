@@ -1,11 +1,11 @@
 ---
-name: review
-description: "Review the changes since a fixed point (default: main) on three axes: Standards, Spec and Correctness, with parallel sub-agents. Report only. Use when the user explicitly asks to review a branch or diff, or when another skill calls it. Do not start it on your own after ordinary edits."
+name: comprehensive-review
+description: "Review the changes since a fixed point (default: main) on three axes: Standards, Spec and Correctness, with parallel sub-agents. Report only. Use when the user explicitly asks for a full review of a branch or feature, or when another skill calls it. For one ticket's changes, use simple-review. Do not start it on your own after ordinary edits."
 ---
 
-# Review
+# Comprehensive review
 
-Input: a fixed point (commit, branch, tag, `HEAD~5`). Default: the repo's default branch.
+Input: a fixed point (commit, branch, tag, `HEAD~5`). Default: the repo's default branch. A calling skill may also pass the ticket keys, the spec path, and "checks already passed".
 
 Three axes, reported apart, because a change can pass one and fail another:
 
@@ -22,16 +22,16 @@ Report only. Do not change code.
 
 ## 2. Run the checks
 
-Run the project's tests, typecheck and linter, as its README, CLAUDE.md or package scripts name them. Keep each failure with its output. If a check does not exist, say so.
+Skip this if the caller said the checks already passed. Otherwise run the project's tests, typecheck and linter, as its README, CLAUDE.md or package scripts name them. Keep each failure with its output. If a check does not exist, say so.
 
 ## 3. Gather sources
 
-- **Spec:** take the ticket keys from the commit messages. Call the Skill tool with `issue-tracker` and fetch each ticket. Read the spec it points to, under the `Specs:` folder from `CLAUDE.local.md` (default `docs/specs`), and that spec's `tickets.md`. If you find no ticket, ask the user for the spec. If there is none, skip the Spec axis.
+- **Spec:** if the caller passed the tickets and spec, use them. Otherwise take the ticket keys from the commit messages. Call the Skill tool with `issue-tracker` and fetch each ticket. Read the spec it points to, under the `Specs:` folder from `CLAUDE.local.md` (default `docs/specs`), and that spec's `tickets.md`. If you find no ticket, ask the user for the spec. If there is none, skip the Spec axis.
 - **Standards:** every file that says how code is written here: `CLAUDE.md`, `CLAUDE.local.md`, `CONTRIBUTING.md`, `CODING_STANDARDS.md`, ADRs in `docs/adr/`, linter config.
 
 ## 4. Spawn three sub-agents in parallel
 
-Send all three in one message. Give each the diff commands, the commit list and its brief below. Each reports per finding: file and line, what is wrong, and a concrete scenario or quote.
+Send all three in one message. Give each the diff commands, the commit list and its brief below, and only the sources its brief names. Run Standards with `model: sonnet`. Each reports per finding: file and line, what is wrong, and a concrete scenario or quote.
 
 **Standards.** Give it the standards files and the smell list below. Brief: "Report (a) every place the diff breaks a documented rule: cite the file and the rule; (b) any smell from the list: name it and quote the hunk. Documented rules can be hard violations. Smells are always judgement calls, and a documented rule overrides them. Skip what the linter enforces."
 

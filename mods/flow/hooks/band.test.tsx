@@ -106,7 +106,8 @@ test('a flow skill called with a slug makes it the current spec, kept in the sto
   expect(before.texts).toEqual([])
   await before.ui.unmount()
 
-  await $.skill.prompt({ skill: 'man', text: 'other' })
+  await $.skill.prompt({ skill: 'man', text: 'ARGUMENTS: other' })
+  await $.skill.prompt({ skill: 'implement-all', text: 'Read docs/specs/other/spec.md' })
   await $.skill.prompt({ skill: 'to-tickets', text: '# To tickets\n\nARGUMENTS: shop' })
   const ui = await $.ui.mount({
     plugin: 'flow',

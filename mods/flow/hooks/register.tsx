@@ -81,8 +81,10 @@ async function readBand($: EngineInterface): Promise<Band> {
   return { slug, done }
 }
 
-// A flow skill's prompt holds its arguments; the last word naming a spec folder is the slug.
+// The engine appends a skill's arguments as `ARGUMENTS: …`; the last word there naming a spec folder is the slug.
 async function rememberSlug($: EngineInterface, text: string) {
+  const at = text.lastIndexOf('ARGUMENTS:')
+  if (at === -1) return
   const repo = await readRepo($)
   if (repo === null) return
   let names: Set<string>
@@ -91,7 +93,7 @@ async function rememberSlug($: EngineInterface, text: string) {
   } catch {
     return
   }
-  const slug = text.split(/[^\w.-]+/).reverse().find(word => names.has(word))
+  const slug = text.slice(at).split(/[^\w.-]+/).reverse().find(word => names.has(word))
   if (slug) await $.store.set(slugKey(repo.common), slug)
 }
 

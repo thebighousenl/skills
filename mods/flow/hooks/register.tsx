@@ -97,6 +97,20 @@ async function readTicket($: EngineInterface, repo: Repo, ticket: number, isDue:
 // The ticket numbers `tickets.md` lists, as `- #<n>: <title>`.
 const listTickets = (text: string | null) => [...(text ?? '').matchAll(/^[-*][ \t]+#(\d+)\b/gm)].map(m => Number(m[1]))
 
+// Whether a spec's `tickets.md` lists the ticket, so a branch like `2024-cleanup` is no ticket branch.
+async function isListed($: EngineInterface, repo: Repo, ticket: number) {
+  let dirs
+  try {
+    dirs = (await $.fs.list(repo.specs)).filter(f => f.kind === 'dir')
+  } catch {
+    return false
+  }
+  for (const dir of dirs) {
+    if (listTickets(await readFile($, `${repo.specs}/${dir.name}/tickets.md`)).includes(ticket)) return true
+  }
+  return false
+}
+
 // Ticket states and the branch's PR from gh. Only on a cache miss, after a flow skill, or by the PR poll.
 async function readTracker($: EngineInterface, key: string, tickets: number[], branch: string, isDue: boolean): Promise<Tracker> {
   const old = await read($, tracker)
@@ -125,7 +139,8 @@ async function readBand($: EngineInterface, isTrackerDue: boolean, isPoll: boole
   const repo = await readRepo($)
   if (repo === null) return null
   const branch = (await git($, ['branch', '--show-current'])) ?? ''
-  const ticket = Number(branch.match(/^(\d+)-/)?.[1]) || undefined
+  const number = Number(branch.match(/^(\d+)-/)?.[1]) || undefined
+  const ticket = number && (await isListed($, repo, number)) ? number : undefined
   const issue = ticket ? await readTicket($, repo, ticket, isTrackerDue) : undefined
   const slug =
     asSlug(branch.match(/^feature\/(.+)$/)?.[1]) ??

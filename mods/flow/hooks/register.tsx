@@ -88,8 +88,10 @@ async function readTicket($: EngineInterface, repo: Repo, ticket: number, isDue:
   } catch {}
   const slug = issue.body?.match(/^Spec:[ \t]*\S*?([^/\s]+)\/spec\.md[ \t]*$/m)?.[1]
   if (slug) await $.store.set(keys.slug, slug)
-  if (issue.title) await $.store.set(keys.title, issue.title)
-  return { slug: slug ?? kept.slug, title: issue.title || kept.title }
+  // Control characters in a title would reach the terminal through the status line.
+  const title = issue.title?.replace(/[\x00-\x1f\x7f]/g, '')
+  if (title) await $.store.set(keys.title, title)
+  return { slug: slug ?? kept.slug, title: title || kept.title }
 }
 
 // The ticket numbers `tickets.md` lists, as `- #<n>: <title>`.

@@ -331,6 +331,8 @@ const LINES: [string, Repo, Record<string, unknown>, string, string][] = [
     { [`slug:${TOP}/.git`]: 'shop' }, 'shop · #2', 'shop · #2 · ? implement'],
   ['no gh, the title kept from an earlier fetch', { branch: '2-checkout', committedOn: '2026-12-20', files: SPLIT, gh: false },
     { [`slug:${TOP}/.git#2`]: 'shop', [`title:${TOP}/.git#2`]: 'Checkout' }, 'shop · #2 Checkout', 'shop · #2 Checkout · ? implement'],
+  ['a title with control characters is cleaned', { branch: '2-checkout', committedOn: '2026-12-20', files: SPLIT, issues: { ...issues('CLOSED', 'OPEN', 'OPEN'), 2: { state: 'OPEN', title: 'Check\x1b[2Jout', body: 'Spec: docs/specs/shop/spec.md' } } }, {},
+    'shop · #2 Check[2Jout', 'shop · #2 Check[2Jout · ▸ implement'],
   ['every step done: no step', { branch: 'feature/shop', committedOn: '2026-12-20', files: SPLIT, issues: issues('CLOSED', 'CLOSED', 'CLOSED'), pr: { number: 12, state: 'OPEN' } },
     { [`reviewed:${TOP}/.git`]: ['feature/shop'] }, 'shop', 'shop'],
   ['no current spec: nothing added', { files: { [`${TOP}/CLAUDE.local.md`]: LOCAL } }, {}, 'mine', 'mine'],

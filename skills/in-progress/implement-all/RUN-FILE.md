@@ -8,7 +8,7 @@
   "slug": "checkout-v2",
   "branch": "feature/checkout-v2",
   "started": "2026-12-21T10:00:00Z", // UTC, ISO 8601
-  "finished": null,                 // UTC, as started; null until the run is done
+  "finished": null,                 // UTC, as started; set when state becomes done, null before
   "state": "running",               // running | paused | done
   "tickets": [                      // the planned order
     {

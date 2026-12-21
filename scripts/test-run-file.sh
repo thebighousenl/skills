@@ -19,6 +19,8 @@ bad '.state = "stopped"'
 bad '.started = "yesterday"'
 bad 'del(.finished)'
 bad '.finished = "later"'
+bad '.finished = "2026-12-21T12:05:00Z"'
+bad '.state = "done"'
 jq '.state = "done" | .finished = "2026-12-21T12:05:00Z"' "$EXAMPLE" > "$TMP/f.json"
 "$CHECK" "$TMP/f.json" || fail "finished run rejected"
 bad '.tickets[0].state = "ci-failed"'

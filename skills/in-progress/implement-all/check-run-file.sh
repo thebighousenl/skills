@@ -24,6 +24,7 @@ jq -e '
   and (.slug | str) and (.branch | str)
   and (.started | utc)
   and (.finished | . == null or utc)
+  and ((.state == "done") == (.finished != null))
   and (.state | IN("running","paused","done"))
   and (.tickets | type == "array" and all(ticket))
   and (.review | keys_are(["state","findings"]) and (.state | IN("waiting","running","done")) and (.findings | int_or_null))

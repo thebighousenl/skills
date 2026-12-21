@@ -1,0 +1,6 @@
+{
+  "name": "glossary",
+  "version": "0.1.0",
+  "description": "Shows the glossary terms used in the conversation, with their definitions, in a pane",
+  "types": "./types/index.d.ts"
+}

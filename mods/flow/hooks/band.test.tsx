@@ -49,6 +49,7 @@ function repo(on: On, r: Repo, store: Record<string, unknown> = {}) {
     if (e.argv[0] === 'gh') {
       r.ghCalls?.push(args)
       if (r.gh === false) return ran('', 1, 'error connecting to api.github.com')
+      if (args.startsWith('issue view 404 ')) return ran('', 1, 'GraphQL: Could not resolve to an issue or pull request with the number of 404.')
       const issue = r.issues?.[Number(args.match(/^issue view (\d+) /)?.[1])]
       if (issue && args.endsWith('--json state --jq .state')) return ran(`${issue.state}\n`)
       if (issue && args.endsWith('--json body --jq .body')) return ran(`${issue.body ?? ''}\n`)
@@ -133,6 +134,8 @@ const TABLE: [string, Repo, Record<string, unknown>, string[]][] = [
     ['shop', ...DONE_TO_TICKETS, '✓ tickets 3/3', '✓ implement', '✓ review', '▸ PR #12 closed', 'next: open the PR']],
   ['no gh: the steps from files and git still show', { branch: 'feature/shop', committedOn: '2026-12-20', files: SPLIT, gh: false }, {},
     ['shop', ...DONE_TO_TICKETS, '? tickets', '▸ implement', '○ review', '? PR', 'gh unavailable', 'next: /implement-all shop']],
+  ['a ticket gh cannot find counts as open, not as gh unavailable', { branch: 'feature/shop', committedOn: '2026-12-20', files: { ...SPLIT, [TICKETS]: '- #1: Cart\n- #404: Gone\n' }, issues: issues('CLOSED') }, {},
+    ['shop', ...DONE_TO_TICKETS, '✓ tickets 1/2', '▸ implement', '○ review', '○ PR', 'next: /implement-all shop']],
   ['no gh on a ticket branch: the last slug', { branch: '2-checkout', committedOn: '2026-12-20', files: SPLIT, gh: false },
     { [`slug:${TOP}/.git`]: 'shop' },
     ['shop', '#2', ...DONE_TO_TICKETS, '? tickets', '▸ implement', '○ review', '? PR', 'gh unavailable', 'next: /implement-all shop']],
@@ -238,6 +241,22 @@ test('the PR poll runs every 5 minutes while the PR is open, and stops after it 
   expect(r.ghCalls!.length).toBe(calls * 2)
 })
 
+test('the PR poll stops when gh fails, and a ticket branch asks for its spec line once', async ($, on) => {
+  const clock = mock.clock(on)
+  const r: Repo = { branch: '2-checkout', committedOn: '2026-12-20', files: SPLIT, issues: issues('CLOSED', 'OPEN', 'OPEN'), pr: { number: 9, state: 'OPEN' }, ghCalls: [] }
+  repo(on, r, { [`slug:${TOP}/.git`]: 'shop' })
+  on('turn.complete', (_, e) => ({ text: e.answer }))
+  r.issues![2]!.body = 'no spec line'
+  await $.session.start({ cwd: TOP, surface: 'terminal', isInteractive: true })
+  r.gh = false
+  await clock.advance(5 * 60_000)
+  expect(await bandTexts($)).toContain('gh unavailable')
+  const calls = r.ghCalls!.length
+  await $.turn.complete(turn)
+  await clock.advance(20 * 60_000)
+  expect(r.ghCalls!.length).toBe(calls)
+})
+
 test('no poll without gh, until a flow skill runs', async ($, on) => {
   const clock = mock.clock(on)
   const r: Repo = { branch: 'feature/shop', committedOn: '2026-12-20', files: SPLIT, gh: false, ghCalls: [] }
@@ -260,12 +279,16 @@ test('no poll without gh, until a flow skill runs', async ($, on) => {
   expect(r.ghCalls!.length).toBeGreaterThan(after)
 })
 
-test('a review skill marks its branch reviewed once its sub-agent reports', async ($, on) => {
+test('a review skill marks its branch reviewed once its sub-agent reports, and not after a failed one', async ($, on) => {
   repo(on, { branch: '2-checkout', committedOn: '2026-12-20', files: SPLIT, issues: issues('CLOSED', 'OPEN', 'OPEN') })
   on('skill.prompt', (_, e) => ({ text: e.text }))
   on('agent.report', (_, e) => ({ text: e.text }))
   await $.session.start({ cwd: TOP, surface: 'terminal', isInteractive: true })
   const report = { agentId: 'a1', subagentType: 'general-purpose', provider: { plugin: 'engine', tier: 'core' }, status: 'completed', text: '## Standards\nnone' } as const
+  await $.agent.report(report as never)
+  expect(await bandTexts($)).toContain('○ review')
+  await $.skill.prompt({ skill: 'simple-review', text: '# Simple review' })
+  await $.agent.report({ ...report, status: 'failed' } as never)
   await $.agent.report(report as never)
   expect(await bandTexts($)).toContain('○ review')
   await $.skill.prompt({ skill: 'simple-review', text: '# Simple review' })

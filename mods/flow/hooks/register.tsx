@@ -15,6 +15,8 @@ const reviewing = atom({ plugin: 'flow', key: 'reviewing' } as const, null as st
 
 const POLL_MS = 5 * 60_000
 let poll: Timer | null = null
+// Tickets whose spec line gh was asked for without an answer; asked again only after a flow skill.
+const askedTickets = new Set<number>()
 
 const MODE_PROMPT = /^\s*(\/concise|\/ponytail|stop ponytail)\b/i
 
@@ -92,9 +94,10 @@ async function gh($: EngineInterface, args: string[]) {
 }
 
 // The slug a ticket's spec line names (`Spec: docs/specs/<slug>/spec.md`), asked of gh once per ticket and kept.
-async function ticketSlug($: EngineInterface, repo: Repo, ticket: number) {
+async function ticketSlug($: EngineInterface, repo: Repo, ticket: number, isDue: boolean) {
   const kept = (await $.store.get(ticketSlugKey(repo.common, ticket))) as string | undefined
-  if (kept) return kept
+  if (kept || (askedTickets.has(ticket) && !isDue)) return kept
+  askedTickets.add(ticket)
   const ran = await gh($, ['issue', 'view', String(ticket), '--json', 'body', '--jq', '.body'])
   const slug = ran?.exitCode === 0 ? ran.stdout.match(/^Spec:[ \t]*\S*?([^/\s]+)\/spec\.md[ \t]*$/m)?.[1] : undefined
   if (slug) await $.store.set(ticketSlugKey(repo.common, ticket), slug)
@@ -110,7 +113,8 @@ async function readTracker($: EngineInterface, key: string, tickets: number[], b
   if (!isDue && old?.key === key) return old
   const unavailable = { key, isGhUnavailable: true, closed: [], pr: null }
   const states = await Promise.all(tickets.map(n => gh($, ['issue', 'view', String(n), '--json', 'state', '--jq', '.state'])))
-  if (states.some(ran => ran?.exitCode !== 0)) return unavailable
+  // A ticket gh cannot find (deleted, mistyped) counts as open; any other failure means gh is unavailable.
+  if (states.some(ran => ran?.exitCode !== 0 && !/could not resolve/i.test(ran?.stderr ?? ''))) return unavailable
   let pr: Pr | null = null
   if (branch) {
     const ran = await gh($, ['pr', 'view', branch, '--json', 'number,state,url'])
@@ -122,7 +126,7 @@ async function readTracker($: EngineInterface, key: string, tickets: number[], b
       }
     } else if (!/no pull requests? found/i.test(ran?.stderr ?? '')) return unavailable
   }
-  const closed = tickets.filter((_, i) => states[i]!.stdout.trim() === 'CLOSED')
+  const closed = tickets.filter((_, i) => states[i]!.exitCode === 0 && states[i]!.stdout.trim() === 'CLOSED')
   return { key, isGhUnavailable: false, closed, pr }
 }
 
@@ -133,7 +137,7 @@ async function readBand($: EngineInterface, isTrackerDue: boolean): Promise<Band
   const ticket = Number(branch.match(/^(\d+)-/)?.[1]) || undefined
   const slug =
     branch.match(/^feature\/(.+)$/)?.[1] ??
-    (ticket && (await ticketSlug($, repo, ticket))) ??
+    (ticket && (await ticketSlug($, repo, ticket, isTrackerDue))) ??
     ((await $.store.get(slugKey(repo.common))) as string | undefined)
   if (!slug) return null
   const specFile = `${repo.specs}/${slug}/spec.md`
@@ -245,11 +249,14 @@ export const register: Register = on => {
 
   on('agent.report', async ($, e, next) => {
     const result = await next(e)
+    // The first report after a review skill started is its sub-agent's; a failed or stopped one records nothing.
     const branch = await read($, reviewing)
-    if (branch !== null && e.status === 'completed') {
+    if (branch !== null) {
       await update($, reviewing, () => null)
-      await recordReview($, branch)
-      await refresh($)
+      if (e.status === 'completed') {
+        await recordReview($, branch)
+        await refresh($)
+      }
     }
     return result
   })

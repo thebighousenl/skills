@@ -137,7 +137,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     for (const [, run, texts, segment] of SEQUENCE) {
       await write($, world, JSON.stringify(run))
       expect(await paneTexts($, surface)).toEqual(texts)
-      expect(await statusLine($)).toBe(segment ? `mine${SEP}${segment}` : 'mine')
+      expect(await statusLine($)).toBe(['mine', 'shop', segment].filter(Boolean).join(SEP))
     }
   })
 
@@ -174,7 +174,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     await $.session.start({ cwd: TOP, surface, isInteractive: true })
     await $.skill.prompt({ skill: 'implement-all', text: 'ARGUMENTS: shop' })
     expect(await paneTexts($, surface)).toEqual(['run file unreadable'])
-    expect(await statusLine($)).toBe('mine')
+    expect(await statusLine($)).toBe(`mine${SEP}shop`)
     await write($, world, JSON.stringify({ ...file([MERGED_1]), version: 2 }))
     expect(await paneTexts($, surface)).toEqual(['run file unreadable'])
     await write($, world, JSON.stringify({ ...file([MERGED_1]), review: null }))
@@ -233,9 +233,9 @@ test('a finished run stays closed after a restart', async ($, on) => {
   expect(world.opened).toEqual([])
 })
 
-test('the run segment sits before the modes', async ($, on) => {
+test('the segments in order: user text, work, run, modes', async ($, on) => {
   const world: World = { mtime: 1, opened: [], run: JSON.stringify(file([MERGED_1, ticket('#2', 'Checkout', ['#1'])])), files: { '/home/u/.claude/concise-mode': 'on' } }
   engine(on, world, { [`run:${TOP}/.git`]: 'shop' })
   await $.session.start({ cwd: TOP, surface: 'terminal', isInteractive: true })
-  expect(await statusLine($)).toBe(`mine${SEP}implement-all 1/2${SEP}concise`)
+  expect(await statusLine($)).toBe(`mine${SEP}shop${SEP}implement-all 1/2${SEP}concise`)
 })

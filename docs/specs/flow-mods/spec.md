@@ -120,7 +120,7 @@ Two skills change to feed them. `/implement-all` writes a run file with each sta
 ### Status line
 
 - Adds to the user's own `statusLine` command output through the `StatusLine` render hook. It never replaces it, and never changes the user's script.
-- Segments in order, separated from the user's part by a dim `│`: work (spec · ticket and title), run (`implement-all n/m`, `?` when a question waits), modes. Each is left out when empty.
+- Segments in order, separated from the user's part by a dim `│`: work (spec · ticket and title, then the current step while the band is hidden), run (`implement-all n/m`, `?` when a question waits), modes. Each is left out when empty.
 - Modes are `concise` and `ponytail` only. `concise` reads the concise skill's state file. `ponytail` reads ponytail's flag file: its first line is the level, and a missing file means off. Both are read at session start, again when a prompt starts with `/concise`, `/ponytail` or `stop ponytail`, and on a version check at the end of each turn.
 
 ### Toasts

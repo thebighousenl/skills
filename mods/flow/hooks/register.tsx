@@ -60,6 +60,7 @@ async function readModes($: EngineInterface): Promise<Modes> {
 }
 
 const ticketSlugKey = (common: string, ticket: number) => `slug:${common}#${ticket}`
+const ticketTitleKey = (common: string, ticket: number) => `title:${common}#${ticket}`
 const reviewedKey = (common: string) => `reviewed:${common}`
 
 // gh's answer, or null when gh is missing, logged out or offline.
@@ -71,15 +72,24 @@ async function gh($: EngineInterface, args: string[]) {
   }
 }
 
-// The slug a ticket's spec line names (`Spec: docs/specs/<slug>/spec.md`), asked of gh once per ticket and kept.
-async function ticketSlug($: EngineInterface, repo: Repo, ticket: number, isDue: boolean) {
-  const kept = (await $.store.get(ticketSlugKey(repo.common, ticket))) as string | undefined
-  if (kept || (askedTickets.has(ticket) && !isDue)) return kept
+// A ticket's title, and the slug its spec line names (`Spec: docs/specs/<slug>/spec.md`), asked of gh once per ticket and kept.
+async function readTicket($: EngineInterface, repo: Repo, ticket: number, isDue: boolean) {
+  const keys = { slug: ticketSlugKey(repo.common, ticket), title: ticketTitleKey(repo.common, ticket) }
+  const kept = {
+    slug: (await $.store.get(keys.slug)) as string | undefined,
+    title: (await $.store.get(keys.title)) as string | undefined,
+  }
+  if ((kept.slug && kept.title) || (askedTickets.has(ticket) && !isDue)) return kept
   askedTickets.add(ticket)
-  const ran = await gh($, ['issue', 'view', String(ticket), '--json', 'body', '--jq', '.body'])
-  const slug = ran?.exitCode === 0 ? ran.stdout.match(/^Spec:[ \t]*\S*?([^/\s]+)\/spec\.md[ \t]*$/m)?.[1] : undefined
-  if (slug) await $.store.set(ticketSlugKey(repo.common, ticket), slug)
-  return slug
+  const ran = await gh($, ['issue', 'view', String(ticket), '--json', 'body,title'])
+  let issue: { body?: string | null; title?: string } = {}
+  try {
+    if (ran?.exitCode === 0) issue = JSON.parse(ran.stdout)
+  } catch {}
+  const slug = issue.body?.match(/^Spec:[ \t]*\S*?([^/\s]+)\/spec\.md[ \t]*$/m)?.[1]
+  if (slug) await $.store.set(keys.slug, slug)
+  if (issue.title) await $.store.set(keys.title, issue.title)
+  return { slug: slug ?? kept.slug, title: issue.title || kept.title }
 }
 
 // The ticket numbers `tickets.md` lists, as `- #<n>: <title>`.
@@ -113,9 +123,10 @@ async function readBand($: EngineInterface, isTrackerDue: boolean): Promise<Band
   if (repo === null) return null
   const branch = (await git($, ['branch', '--show-current'])) ?? ''
   const ticket = Number(branch.match(/^(\d+)-/)?.[1]) || undefined
+  const issue = ticket ? await readTicket($, repo, ticket, isTrackerDue) : undefined
   const slug =
     branch.match(/^feature\/(.+)$/)?.[1] ??
-    (ticket && (await ticketSlug($, repo, ticket, isTrackerDue))) ??
+    issue?.slug ??
     ((await $.store.get(slugKey(repo.common))) as string | undefined)
   if (!slug) return null
   const specFile = `${repo.specs}/${slug}/spec.md`
@@ -144,6 +155,7 @@ async function readBand($: EngineInterface, isTrackerDue: boolean): Promise<Band
     slug,
     done,
     ticket,
+    title: issue?.title,
     ticketCount: tickets.length > 0 ? `${known?.closed.length ?? 0}/${tickets.length}` : undefined,
     pr: known?.pr ?? null,
     isGhUnavailable: known?.isGhUnavailable ?? false,
@@ -179,6 +191,24 @@ async function recordReview($: EngineInterface, branch: string) {
   const key = reviewedKey(repo.common)
   const reviewed = ((await $.store.get(key)) as string[] | undefined) ?? []
   if (!reviewed.includes(branch)) await $.store.set(key, [...reviewed, branch])
+}
+
+const stepLabel = (b: NonNullable<Band>, step: Step) =>
+  step === 'tickets' && b.ticketCount ? `tickets ${b.ticketCount}`
+  : step === 'PR' && b.pr ? `PR #${b.pr.number} ${b.pr.state.toLowerCase()}`
+  : step
+
+// `slug · #n title`, and the current step while the band is hidden; empty without a band.
+async function workText($: EngineInterface): Promise<string> {
+  const shown = await read($, band)
+  if (shown === null) return ''
+  const parts = [shown.slug]
+  if (shown.ticket) parts.push(shown.title ? `#${shown.ticket} ${shown.title}` : `#${shown.ticket}`)
+  const current = STEPS.find(step => !shown.done.includes(step))
+  if (current && (await read($, isBandHidden))) {
+    parts.push(`${shown.isGhUnavailable && TRACKER_STEPS.has(current) ? '?' : '▸'} ${stepLabel(shown, current)}`)
+  }
+  return parts.join(' · ')
 }
 
 function modesText(m: Modes): string {
@@ -243,7 +273,7 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'StatusLine' }, async ($, e, next) => {
-    const segments = [runSegment(await read($, run)), modesText(await read($, modes))].filter(Boolean)
+    const segments = [await workText($), runSegment(await read($, run)), modesText(await read($, modes))].filter(Boolean)
     if (segments.length === 0) return next(e)
     const own = e.props.text
     const text = [own, ...segments].filter(Boolean).join(' \x1b[2m│\x1b[22m ')
@@ -257,10 +287,7 @@ export const register: Register = on => {
     const { Box, Button, Text } = $.ui.resolve(e)
     const current = STEPS.find(step => !shown.done.includes(step))
     const command = current && NEXT[current](shown)
-    const label = (step: Step) =>
-      step === 'tickets' && shown.ticketCount ? `tickets ${shown.ticketCount}`
-      : step === 'PR' && shown.pr ? `PR #${shown.pr.number} ${shown.pr.state.toLowerCase()}`
-      : step
+    const label = (step: Step) => stepLabel(shown, step)
     return (
       <Box gap="sm">
         <Text weight="bold">{shown.slug}</Text>

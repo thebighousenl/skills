@@ -13,6 +13,7 @@ export type Band = {
   slug: string
   done: Step[]
   ticket?: number // from a ticket branch `<n>-<slug>`
+  title?: string // the ticket's title, from gh
   ticketCount?: string // done/total, when tickets.md lists tickets
   pr: Pr | null
   isGhUnavailable: boolean

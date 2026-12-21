@@ -62,7 +62,7 @@ Two skills change to feed them. `/implement-all` writes a run file with each sta
 
 28. As the user, I want a pane with the glossary terms used in the conversation, most recent first, with their definitions, so that the domain language is in view while we design.
 29. As the user, I want a warning when an avoid word is used ("cart" used 2×, means Order), so that drift is caught even without `domain-modeling`.
-30. As the user, I want a toast when Claude writes an avoid word into a spec or into a file changed in this session, so that wrong terms do not reach the repo unnoticed.
+30. As the user, I want a toast when Claude writes an avoid word into a spec or another changed file in the repo, so that wrong terms do not reach the repo unnoticed.
 31. As the user, I want a new or changed glossary entry to light up, so that I see what was just agreed.
 32. As the user, I want Claude to be told once per word per session when it uses an avoid word itself, so that it corrects its own language.
 33. As the user, I want the pane to open by itself when `domain-modeling` starts or on the first avoid-word warning of a session, and `/glossary` to open or close it, so that it appears when it is useful.
@@ -139,7 +139,7 @@ Two skills change to feed them. `/implement-all` writes a run file with each sta
 - Reads `GLOSSARY.md` at the git top level, parsed as `GLOSSARY-FORMAT.md` describes: `**Term**: definition` and the `_Avoid_:` line under it. Reread when the file is written or its version changes.
 - Matches whole words, ignoring case, with a simple plural, in the main conversation's user and assistant text. Tool results and sub-agent rows are skipped.
 - Only terms already in the glossary. It does not find new candidate terms: that needs a model call each turn, and `domain-modeling` already proposes terms.
-- **Avoid word in a file.** After an `Edit` or `Write` succeeds, the new text is scanned. Only spec files and files changed in this session count. A hit gives a toast, and never blocks the write.
+- **Avoid word in a file.** After an `Edit` or `Write` succeeds, the new text is scanned. Only files in the repo that git then reports as changed count, tracked or new; specs are among them. Scratch, plan and memory files, ignored files and files outside the repo stay quiet. A hit gives a toast, and never blocks the write.
 - **Avoid word by Claude.** The mod adds a short note to the conversation for Claude, once per word per session. Only for Claude's own words, not the user's.
 - **When the pane shows:**
   - It opens on its own when `domain-modeling` starts and the repo has a glossary, and on the first avoid-word warning of a session.

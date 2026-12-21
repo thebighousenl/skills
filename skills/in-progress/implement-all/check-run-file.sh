@@ -8,6 +8,7 @@ jq -e '
   def str: type == "string";
   def str_or_null: . == null or str;
   # A real UTC moment in YYYY-MM-DDTHH:MM:SSZ: todate gives that shape, and normalises an impossible date or time to other text.
+  # shortcut: jq cannot convert a moment before 1970, so those are rejected; fine while run files hold only times of a run.
   def utc: str and (. as $t | try (fromdate | todate == $t) catch false);
   def int_or_null: . == null or (type == "number" and . == floor and . >= 0);
   def finding: keys_are(["axis","text"]) and (.axis | IN("standards","spec","correctness")) and (.text | str);

@@ -18,8 +18,8 @@ async function readFile($: EngineInterface, path: string): Promise<string | null
 // Same paths as the concise skill's hook and ponytail's statusline script.
 async function readModes($: EngineInterface): Promise<Modes> {
   const home = await $.env.get('HOME')
-  const concisePath = (await $.env.get('CONCISE_STATE')) ?? `${home}/.claude/concise-mode`
-  const ponytailPath = `${(await $.env.get('CLAUDE_CONFIG_DIR')) ?? `${home}/.claude`}/.ponytail-active`
+  const concisePath = (await $.env.get('CONCISE_STATE')) || `${home}/.claude/concise-mode`
+  const ponytailPath = `${(await $.env.get('CLAUDE_CONFIG_DIR')) || `${home}/.claude`}/.ponytail-active`
   const concise = (await readFile($, concisePath))?.trim() === 'on'
   const flag = await readFile($, ponytailPath)
   const ponytail = flag === null ? null : (flag.split('\n')[0] ?? '').trim() || 'full'

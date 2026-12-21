@@ -1,4 +1,4 @@
-// ponytail: its level, or null when off.
+// The ponytail level, or null when ponytail is off.
 export type Modes = { concise: boolean; ponytail: string | null }
 
 declare module 'claude-code' {

@@ -14,3 +14,9 @@ jobs:
       - run: scripts/test-setup.sh
       - run: scripts/test-concise-hooks.sh
       - run: scripts/test-run-file.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # The mod API changes with each Claude Code build: pin the build the mods were written against.
+      - run: npm install -g @anthropic-ai/claude-code@2.1.353
+      - run: scripts/test-mods.sh

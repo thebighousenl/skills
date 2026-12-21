@@ -70,7 +70,7 @@ Two skills change to feed them. `/implement-all` writes a run file with each sta
 
 ### Setup
 
-35. As the user, I want the band and status line to keep working from files and git when `gh` is missing or offline, with no error toasts, so that a tracker problem never gets in my way.
+35. As the user, I want the band and status line to keep working from files and git when `gh` is missing or offline, with the tracker steps (`tickets`, `implement`, `PR`) shown as unknown and no error toasts, so that a tracker problem never gets in my way.
 36. As the user, I want `scripts/setup.sh` to make the mods load in every session, so that a fresh machine needs one step, as it does for skills and hooks.
 
 ## Decisions
@@ -94,7 +94,7 @@ Two skills change to feed them. `/implement-all` writes a run file with each sta
   - `review`: a review ran on the current branch. When `simple-review` or `comprehensive-review` reports, the mod records that branch as reviewed, kept across sessions. During `/implement-all` the run file says it.
   - `PR`: the state of the PR for the current branch.
 - **Tracker.** GitHub only, through `gh`, in this spec. Ticket states are cached and refreshed only after a flow skill ran or on the PR poll, not on every turn.
-- **Without `gh`.** When `gh` is missing, not logged in or offline, the band shows the steps it can read from files and git. The steps that need the tracker (`tickets`, `PR`) show a dim `?` with "gh unavailable". The PR poll stops until the next flow skill runs. No error toasts. Nothing blocks.
+- **Without `gh`.** When `gh` is missing, not logged in or offline, the band shows the steps it can read from files and git. The steps that need the tracker (`tickets`, `implement`, `PR`) show a dim `?` with "gh unavailable". The PR poll stops until the next flow skill runs. No error toasts. Nothing blocks.
 - **Next command.** Derived from the first step not done: `/to-spec`, `review-spec`, commit, `/to-tickets <slug>`, `/implement <slug>` or `/implement-all <slug>`, then the PR.
 
 ### `review-spec` records that it ran

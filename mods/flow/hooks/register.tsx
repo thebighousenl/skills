@@ -26,6 +26,8 @@ const askedTickets = new Set<number>()
 const MODE_PROMPT = /^\s*(\/concise|\/ponytail|stop ponytail)\b/i
 
 const STEPS: Step[] = ['spec', 'reviewed', 'committed', 'tickets', 'implement', 'review', 'PR']
+// The steps whose state comes from the tracker: unknown without gh.
+const TRACKER_STEPS = new Set<Step>(['tickets', 'implement', 'PR'])
 
 // The command for the first step not done.
 const NEXT: Record<Step, (b: NonNullable<Band>) => string> = {
@@ -264,7 +266,7 @@ export const register: Register = on => {
         <Text weight="bold">{shown.slug}</Text>
         {shown.ticket ? <Text>#{shown.ticket}</Text> : null}
         {STEPS.map(step =>
-          shown.isGhUnavailable && (step === 'tickets' || step === 'PR') ? (
+          shown.isGhUnavailable && TRACKER_STEPS.has(step) ? (
             <Text dimColor>? {step}</Text>
           ) : shown.done.includes(step) ? (
             <Text color="success">✓ {label(step)}</Text>

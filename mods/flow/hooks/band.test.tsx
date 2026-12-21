@@ -133,12 +133,14 @@ const TABLE: [string, Repo, Record<string, unknown>, string[]][] = [
     { [`reviewed:${TOP}/.git`]: ['feature/shop'] },
     ['shop', ...DONE_TO_TICKETS, '✓ tickets 3/3', '✓ implement', '✓ review', '▸ PR #12 closed', 'next: open the PR']],
   ['no gh: the steps from files and git still show', { branch: 'feature/shop', committedOn: '2026-12-20', files: SPLIT, gh: false }, {},
-    ['shop', ...DONE_TO_TICKETS, '? tickets', '▸ implement', '○ review', '? PR', 'gh unavailable', 'next: /implement-all shop']],
+    ['shop', ...DONE_TO_TICKETS, '? tickets', '? implement', '○ review', '? PR', 'gh unavailable', 'next: /implement-all shop']],
+  ['no gh, spec not split yet: the tracker steps unknown', { branch: 'feature/shop', committedOn: '2026-12-20', files: { [`${TOP}/CLAUDE.local.md`]: LOCAL, [SPEC]: REVIEWED }, gh: false }, {},
+    ['shop', ...DONE_TO_TICKETS, '? tickets', '? implement', '○ review', '? PR', 'gh unavailable', 'next: /to-tickets shop']],
   ['a ticket gh cannot find counts as open, not as gh unavailable', { branch: 'feature/shop', committedOn: '2026-12-20', files: { ...SPLIT, [TICKETS]: '- #1: Cart\n- #404: Gone\n' }, issues: issues('CLOSED') }, {},
     ['shop', ...DONE_TO_TICKETS, '✓ tickets 1/2', '▸ implement', '○ review', '○ PR', 'next: /implement-all shop']],
   ['no gh on a ticket branch: the last slug', { branch: '2-checkout', committedOn: '2026-12-20', files: SPLIT, gh: false },
     { [`slug:${TOP}/.git`]: 'shop' },
-    ['shop', '#2', ...DONE_TO_TICKETS, '? tickets', '▸ implement', '○ review', '? PR', 'gh unavailable', 'next: /implement-all shop']],
+    ['shop', '#2', ...DONE_TO_TICKETS, '? tickets', '? implement', '○ review', '? PR', 'gh unavailable', 'next: /implement-all shop']],
 ]
 
 for (const surface of ['terminal', 'desktop'] as const) {

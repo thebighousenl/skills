@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "slug": "checkout-v2",
+  "branch": "feature/checkout-v2",
+  "started": "2026-12-21T10:00:00Z",
+  "finished": null,
+  "state": "running",
+  "tickets": [
+    {
+      "key": "#11",
+      "title": "Basket model",
+      "blockedBy": [],
+      "state": "merged",
+      "pr": 51,
+      "ci": "pass",
+      "findings": [
+        { "axis": "standards", "text": "New script missing from the CI workflow" },
+        { "axis": "correctness", "text": "Empty basket returns 500" }
+      ],
+      "worst": "Empty basket returns 500",
+      "changed": "Basket model and its store",
+      "open": "Empty basket returns 500: fixed in #12",
+      "question": null
+    },
+    {
+      "key": "#12",
+      "title": "Basket API",
+      "blockedBy": ["#11"],
+      "state": "question",
+      "pr": null,
+      "ci": null,
+      "findings": [],
+      "worst": null,
+      "changed": null,
+      "open": null,
+      "question": "Should an empty basket return 204 or 404?"
+    },
+    {
+      "key": "#13",
+      "title": "Checkout page",
+      "blockedBy": ["#12"],
+      "state": "waiting",
+      "pr": null,
+      "ci": null,
+      "findings": [],
+      "worst": null,
+      "changed": null,
+      "open": null,
+      "question": null
+    }
+  ],
+  "review": { "state": "waiting", "findings": null },
+  "finalPr": null
+}

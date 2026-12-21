@@ -4,6 +4,8 @@
 # archiving a skill. Never deletes anything that is not a symlink into this repo.
 # Then merges each linked skill's hooks/hooks.json into ~/.claude/settings.json
 # (ADR 0005). It owns only hooks whose command points into the skills folder.
+# Then names each mod in mods/ in env.CLAUDE_CODE_PLUGIN_DIRS of that file
+# (ADR 0008). It owns only the entries under this repo's mods/ folder.
 # Written for bash 3.2 (macOS default): no associative arrays.
 set -euo pipefail
 
@@ -103,8 +105,14 @@ for entry in "$DEST"/* "$DEST"/.[!.]*; do
   esac
 done
 
+# Mods: every folder in mods/ with a plugin manifest.
+mods=""
+for manifest in "$REPO"/mods/*/.claude-plugin/plugin.json; do
+  [ -f "$manifest" ] && mods="$mods${mods:+:}$(dirname "$(dirname "$manifest")")"
+done
+
 old="$( [ -e "$SETTINGS" ] && jq . "$SETTINGS" || echo '{}')"
-new="$(jq -n --arg p "$DEST/" --argjson old "$old" \
+new="$(jq -n --arg p "$DEST/" --arg m "$REPO/mods/" --arg mods "$mods" --argjson old "$old" \
   --argjson foreign "$(printf '%s\n' ${foreign[@]+"${foreign[@]}"} | jq -R . | jq -s 'map(select(. != ""))')" '
   def owned: (.command // "") as $c
     | ($c | startswith($p)) and ($foreign | index($c | ltrimstr($p) | split("/")[0])) == null;
@@ -115,17 +123,22 @@ new="$(jq -n --arg p "$DEST/" --argjson old "$old" \
       | with_entries(select(.value != [])))
   | reduce ($frags[] | to_entries[]) as $e (.; .hooks[$e.key] += $e.value)
   | if .hooks == {} then del(.hooks) else . end
+  | ([(.env.CLAUDE_CODE_PLUGIN_DIRS // "") | split(":")[] | select(. != "" and (startswith($m) | not))]
+      + ($mods | split(":") | map(select(. != "")))) as $dirs
+  | if $dirs != [] then .env.CLAUDE_CODE_PLUGIN_DIRS = ($dirs | join(":"))
+    elif .env.CLAUDE_CODE_PLUGIN_DIRS then del(.env.CLAUDE_CODE_PLUGIN_DIRS) | if .env == {} then del(.env) else . end
+    else . end
 ' ${frags[@]+"${frags[@]}"} </dev/null)"
 
 if [ "$new" = "$old" ]; then
-  echo "hooks: $SETTINGS unchanged"
+  echo "hooks and mods: $SETTINGS unchanged"
 else
   [ -L "$SETTINGS" ] && SETTINGS="$(readlink -f "$SETTINGS")"
   mkdir -p "$(dirname "$SETTINGS")"
-  [ -e "$SETTINGS" ] && cp "$SETTINGS" "$SETTINGS.bak" && echo "hooks: previous settings in $SETTINGS.bak"
+  [ -e "$SETTINGS" ] && cp "$SETTINGS" "$SETTINGS.bak" && echo "previous settings in $SETTINGS.bak"
   tmp="$(mktemp "$SETTINGS.XXXXXX")"
   printf '%s\n' "$new" >"$tmp"
   mv "$tmp" "$SETTINGS"
-  echo "hooks: updated $SETTINGS"
+  echo "hooks and mods: updated $SETTINGS"
 fi
 exit "$skipped"

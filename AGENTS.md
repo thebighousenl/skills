@@ -21,6 +21,7 @@ A new skill starts in `in-progress/`. It moves to `engineering/` or `productivit
 - After you add, rename, move or archive a skill, update the bucket `README.md`s and run `scripts/setup.sh`.
 - When a change adds a skill to a flow, removes it, or changes its place in a chain, update `docs/flows.md`. `/man` reads it, so a stale flow gives wrong answers.
 - A skill that needs a hook ships it in `hooks/hooks.json`, and `scripts/setup.sh` installs it into `~/.claude/settings.json`. See [ADR 0005](./docs/adr/0005-skills-ship-hooks.md).
+- A mod is a folder `mods/<name>/` with `.claude-plugin/plugin.json`, `hooks/hooks.json` and its hooks module. `scripts/setup.sh` makes every mod load in every session. Check a mod with `claude plugin validate mods/<name>` and `claude plugin test mods/<name>`; `scripts/test-mods.sh` runs both for every mod, and CI runs it. See [ADR 0008](./docs/adr/0008-mods-load-through-plugin-dirs.md).
 - After you change `scripts/setup.sh`, run `scripts/test-setup.sh`.
 - Keep skills short. A skill that grows long makes the model's output long too.
 - This repo is public. Never write work details into it: no Jira project keys, client names, internal URLs or Cloud IDs. Those belong in each work repo's `CLAUDE.local.md`.

@@ -28,11 +28,11 @@ The final review of [flow-mods](../flow-mods/spec.md) left three small bugs open
 
 ### Fix 1: ticket branches
 
-- The flow mod's band module changes. A branch `<n>-<rest>` is a ticket branch only when `- #<n>` appears in a `tickets.md` under any spec folder in the specs folder, read from the working tree. The same list format the band already reads for the `tickets` step.
+- The flow mod's band module changes. A branch `<n>-<rest>` is a ticket branch only when `- #<n>` appears in a `tickets.md` under any spec folder in the specs folder: first in the working tree, then in the history of any branch. The same list format the band already reads for the `tickets` step.
 - The check happens before any `gh` call, so a non-ticket branch never asks `gh` for that issue.
 - Where the slug comes from does not change: on a ticket branch it is still the issue's `Spec:` line, as the flow-mods spec decided.
 - A branch that is not a ticket branch falls through to the next rule: the last slug a flow skill was called with in this repo.
-- A ticket listed only in a `tickets.md` that is not yet on disk (for example, on another branch) does not count. That is accepted: `/to-tickets` writes `tickets.md` before any ticket branch exists.
+- The history matters because `/implement` commits an uncommitted `tickets.md` on the first ticket's branch, and creates each ticket branch from the default branch. A second ticket branch made while the first PR is open has no `tickets.md` on disk, but it is still a ticket branch.
 - Title and slug that the mod already stored for a wrongly fetched number stay in the store. They are never read again, so no clean-up is needed.
 
 ### Fix 2: run file timestamps
@@ -54,7 +54,7 @@ The final review of [flow-mods](../flow-mods/spec.md) left three small bugs open
 
 Each fix gets its test at the level its existing tests use. Each test fails without its fix.
 
-1. **Band:** add rows to the band's table of repo states: a branch `2024-cleanup` with no `tickets.md` listing #2024 shows the last slug and makes no `gh issue view 2024` call; a branch `2024-cleanup` whose spec's `tickets.md` lists #2024 still counts as a ticket branch. The existing ticket branch rows keep passing.
+1. **Band:** add rows to the band's table of repo states: a branch `2024-cleanup` with no `tickets.md` listing #2024 shows the last slug and makes no `gh issue view 2024` call; a branch `2024-cleanup` whose spec's `tickets.md` lists #2024 still counts as a ticket branch. A ticket branch whose `tickets.md` is only in another branch's history counts too. The existing ticket branch rows keep passing.
 2. **Run file:** add `bad` cases to `scripts/test-run-file.sh`: `started` as `2026-02-30T10:00:00Z`, `2026-02-29T10:00:00Z` (not a leap year), and `2026-01-01T25:61:00Z`, and `finished` as an impossible time on a done run. The example file keeps passing, and a 29 February in a leap year passes.
 3. **Setup:** extend `scripts/test-setup.sh`: settings that hold a dead `/old/place/mods/flow`, a living `/mods/flow` of another folder, and `/other/mod`. After a run, the dead entry is gone, the living ones stay, and this repo's mods are added once.
 

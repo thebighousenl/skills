@@ -23,7 +23,8 @@ type Repo = {
   files?: Record<string, string>
   committedOn?: string // the day of the spec's last commit; unset when it has none
   isReviewCommit?: boolean // the spec's last commit is the one that added its Reviewed: line
-  specDirs?: string[]
+  specDirs?: string[] // the folders under the specs folder; shop when unset
+  otherBranchTickets?: number[] // tickets a tickets.md lists only in another branch's history
   gh?: false // gh missing, logged out or offline
   issues?: Record<number, { state: 'OPEN' | 'CLOSED'; body?: string; title?: string }>
   pr?: { number: number; state: 'OPEN' | 'CLOSED' | 'MERGED'; author?: object; headRefOid?: string; statusCheckRollup?: object[]; reviews?: object[]; comments?: object[] }
@@ -40,7 +41,7 @@ function repo(on: On, r: Repo, store: Record<string, unknown> = {}) {
     return text === undefined ? { deny: `ENOENT: ${e.path}` } : { value: text }
   })
   on('fs.list', () => ({
-    value: (r.specDirs ?? []).map(name => ({ name, kind: 'dir' as const, size: 0, mtimeMs: 0, isLink: false })),
+    value: (r.specDirs ?? ['shop']).map(name => ({ name, kind: 'dir' as const, size: 0, mtimeMs: 0, isLink: false })),
   }))
   on('process.run', (_, e) => {
     const ran = (stdout: string, exitCode = 0, stderr = '') => ({
@@ -64,6 +65,8 @@ function repo(on: On, r: Repo, store: Record<string, unknown> = {}) {
     if (r.isGit === false) return ran('', 128)
     if (args.startsWith('rev-parse')) return ran(`${r.worktree ?? TOP}\n${TOP}/.git\n`)
     if (args === 'branch --show-current') return ran(`${r.branch ?? 'main'}\n`)
+    const listed = args.match(/^log --all -1 --format=%H -E -G\^\[-\*\]\[\[:space:\]\]\+#(\d+)\(\[\^0-9\]\|\$\) -- \/r\/docs\/specs\/\*\/tickets\.md$/)
+    if (listed) return ran(r.otherBranchTickets?.includes(Number(listed[1])) ? 'abc\n' : '')
     if (args === `log -1 --format=%H %as -- ${SPEC}`) return ran(r.committedOn ? `last ${r.committedOn}\n` : '')
     if (args === `log -1 --format=%H -SReviewed: 2026-12-20 -- ${SPEC}`) return ran(r.isReviewCommit ? 'last\n' : 'older\n')
     return ran('', 1)
@@ -139,6 +142,18 @@ const TABLE: [string, Repo, Record<string, unknown>, string[]][] = [
     ['shop', ...DONE_TO_TICKETS, '? tickets', '? implement', '○ review', '? PR', 'gh unavailable', 'next: /to-tickets shop']],
   ['a ticket gh cannot find counts as open, not as gh unavailable', { branch: 'feature/shop', committedOn: '2026-12-20', files: { ...SPLIT, [TICKETS]: '- #1: Cart\n- #404: Gone\n' }, issues: issues('CLOSED') }, {},
     ['shop', ...DONE_TO_TICKETS, '✓ tickets 1/2', '▸ implement', '○ review', '○ PR', 'next: /implement-all shop']],
+  ['a branch starting with digits no spec lists is no ticket branch: the last slug', { branch: '2024-cleanup', committedOn: '2026-12-20', files: SPLIT,
+    issues: { ...issues('CLOSED', 'OPEN', 'OPEN'), 2024: { state: 'OPEN', title: 'Unrelated', body: 'Spec: docs/specs/other/spec.md' } } },
+    { [`slug:${TOP}/.git`]: 'shop' },
+    ['shop', ...DONE_TO_TICKETS, '✓ tickets 1/3', '▸ implement', '○ review', '○ PR', 'next: /implement-all shop']],
+  ['a branch starting with digits a spec lists is a ticket branch', { branch: '2024-cleanup', committedOn: '2026-12-20', files: { ...SPLIT, [TICKETS]: '- #2024: Cleanup\n' },
+    issues: { 2024: { state: 'OPEN', title: 'Cleanup', body: 'Spec: docs/specs/shop/spec.md' } } },
+    { [`slug:${TOP}/.git`]: 'other' },
+    ['shop', '#2024', ...DONE_TO_TICKETS, '✓ tickets 0/1', '▸ implement', '○ review', '○ PR', 'next: /implement-all shop']],
+  ['a ticket branch made from main, its tickets.md only on another branch', { branch: '3-receipt', committedOn: '2026-12-20', files: { [`${TOP}/CLAUDE.local.md`]: LOCAL, [SPEC]: REVIEWED },
+    otherBranchTickets: [3], issues: { 3: { state: 'OPEN', title: 'Receipt', body: 'Spec: docs/specs/shop/spec.md' } } },
+    { [`slug:${TOP}/.git`]: 'other' },
+    ['shop', '#3', ...DONE_TO_TICKETS, '▸ tickets', '○ implement', '○ review', '○ PR', 'next: /to-tickets shop']],
   ['no gh on a ticket branch: the last slug', { branch: '2-checkout', committedOn: '2026-12-20', files: SPLIT, gh: false },
     { [`slug:${TOP}/.git`]: 'shop' },
     ['shop', '#2', ...DONE_TO_TICKETS, '? tickets', '? implement', '○ review', '? PR', 'gh unavailable', 'next: /implement-all shop']],
@@ -225,6 +240,14 @@ test('gh runs on a cache miss and after a flow skill, not on every turn or while
   await $.turn.complete(turn)
   expect(r.ghCalls!.length).toBe(calls * 2)
   await ui.unmount()
+})
+
+test('a branch starting with digits no spec lists asks gh nothing about that number', async ($, on) => {
+  const r: Repo = { branch: '2024-cleanup', committedOn: '2026-12-20', files: SPLIT, issues: issues('CLOSED', 'OPEN', 'OPEN'), ghCalls: [] }
+  repo(on, r, { [`slug:${TOP}/.git`]: 'shop' })
+  await $.session.start({ cwd: TOP, surface: 'terminal', isInteractive: true })
+  expect(r.ghCalls!.length).toBeGreaterThan(0)
+  expect(r.ghCalls!.filter(c => c.startsWith('issue view 2024 '))).toEqual([])
 })
 
 test('the PR poll runs every 5 minutes while the PR is open, and stops after it merged', async ($, on) => {

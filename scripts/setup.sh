@@ -5,7 +5,8 @@
 # Then merges each linked skill's hooks/hooks.json into ~/.claude/settings.json
 # (ADR 0005). It owns only hooks whose command points into the skills folder.
 # Then names each mod in mods/ in env.CLAUDE_CODE_PLUGIN_DIRS of that file
-# (ADR 0008). It owns only the entries under this repo's mods/ folder.
+# (ADR 0008). It owns the entries under this repo's mods/ folder, and dead
+# entries ending in /mods/<name> of a mod this repo ships (a moved or re-cloned repo).
 # Written for bash 3.2 (macOS default): no associative arrays.
 set -euo pipefail
 
@@ -112,8 +113,19 @@ for manifest in "$REPO"/mods/*/.claude-plugin/plugin.json; do
 done
 
 old="$( [ -e "$SETTINGS" ] && jq . "$SETTINGS" || echo '{}')"
+
+# Dead entries: /mods/<name> of a mod we ship, whose folder is gone. jq cannot test folders.
+dead=()
+while IFS= read -r dir; do
+  [ -n "$dir" ] && [ ! -d "$dir" ] || continue
+  for manifest in "$REPO"/mods/*/.claude-plugin/plugin.json; do
+    [ -f "$manifest" ] || continue
+    case "$dir" in */mods/"$(basename "$(dirname "$(dirname "$manifest")")")") dead+=("$dir") ;; esac
+  done
+done < <(jq -r '.env.CLAUDE_CODE_PLUGIN_DIRS // "" | split(":")[]' <<<"$old")
 new="$(jq -n --arg p "$DEST/" --arg m "$REPO/mods/" --arg mods "$mods" --argjson old "$old" \
-  --argjson foreign "$(printf '%s\n' ${foreign[@]+"${foreign[@]}"} | jq -R . | jq -s 'map(select(. != ""))')" '
+  --argjson foreign "$(printf '%s\n' ${foreign[@]+"${foreign[@]}"} | jq -R . | jq -s 'map(select(. != ""))')" \
+  --argjson dead "$(printf '%s\n' ${dead[@]+"${dead[@]}"} | jq -R . | jq -s 'map(select(. != ""))')" '
   def owned: (.command // "") as $c
     | ($c | startswith($p)) and ($foreign | index($c | ltrimstr($p) | split("/")[0])) == null;
   [inputs | walk(if type == "string" then gsub("@SKILLS@/"; $p) else . end)] as $frags
@@ -123,7 +135,7 @@ new="$(jq -n --arg p "$DEST/" --arg m "$REPO/mods/" --arg mods "$mods" --argjson
       | with_entries(select(.value != [])))
   | reduce ($frags[] | to_entries[]) as $e (.; .hooks[$e.key] += $e.value)
   | if .hooks == {} then del(.hooks) else . end
-  | ([(.env.CLAUDE_CODE_PLUGIN_DIRS // "") | split(":")[] | select(. != "" and (startswith($m) | not))]
+  | ([(.env.CLAUDE_CODE_PLUGIN_DIRS // "") | split(":")[] | select(. != "" and (startswith($m) | not) and (IN($dead[]) | not))]
       + ($mods | split(":") | map(select(. != "")))) as $dirs
   | if $dirs != [] then .env.CLAUDE_CODE_PLUGIN_DIRS = ($dirs | join(":"))
     elif .env.CLAUDE_CODE_PLUGIN_DIRS then del(.env.CLAUDE_CODE_PLUGIN_DIRS) | if .env == {} then del(.env) else . end

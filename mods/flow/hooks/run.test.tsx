@@ -69,7 +69,7 @@ const ticket = (key: string, title: string, blockedBy: string[], more: Partial<R
 })
 
 const file = (tickets: RunTicket[], more: Partial<RunFile> = {}): RunFile => ({
-  version: 1, slug: 'shop', branch: 'feature/shop', started: '2026-12-21T10:00:00Z', state: 'running',
+  version: 1, slug: 'shop', branch: 'feature/shop', started: '2026-12-21T10:00:00Z', finished: null, state: 'running',
   tickets, review: { state: 'waiting', findings: null }, finalPr: null, ...more,
 })
 
@@ -100,9 +100,9 @@ const SEQUENCE: [string, RunFile, string[], string][] = [
   ['review running', file([MERGED_1, MERGED_2, MERGED_3], { review: { state: 'running', findings: null } }),
     ['merged', 'PR #51', 'CI pass', '2 findings', 'merged', 'PR #52', 'CI pass', '0 findings', 'merged', 'PR #53', 'CI pass', '0 findings',
       'feature/shop', '5m', 'comprehensive-review running'], 'implement-all 3/3'],
-  ['final PR', file([MERGED_1, MERGED_2, MERGED_3], { state: 'done', review: { state: 'done', findings: 4 }, finalPr: 60 }),
+  ['final PR', file([MERGED_1, MERGED_2, MERGED_3], { state: 'done', finished: '2026-12-21T12:05:00Z', review: { state: 'done', findings: 4 }, finalPr: 60 }),
     ['merged', 'PR #51', 'CI pass', '2 findings', 'merged', 'PR #52', 'CI pass', '0 findings', 'merged', 'PR #53', 'CI pass', '0 findings',
-      'feature/shop', 'done', 'comprehensive-review done, 4 findings', 'final PR #60'], ''],
+      'feature/shop', 'done, 2h 05m', 'comprehensive-review done, 4 findings', 'final PR #60'], ''],
 ]
 
 async function paneTexts($: Engine, surface: 'terminal' | 'desktop') {

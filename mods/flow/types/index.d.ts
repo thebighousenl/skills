@@ -38,6 +38,7 @@ export type RunFile = {
   slug: string
   branch: string
   started: string
+  finished: string | null // set when the run is done
   state: 'running' | 'paused' | 'done'
   tickets: RunTicket[]
   review: { state: 'waiting' | 'running' | 'done'; findings: number | null }

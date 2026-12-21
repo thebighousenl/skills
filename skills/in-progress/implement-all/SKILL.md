@@ -29,7 +29,7 @@ Keep the run file as [RUN-FILE.md](./RUN-FILE.md) describes, and write it on eve
 - If `feature/<slug>` exists, check it out and pull. This resumes an interrupted run: skip tickets whose PR is already merged into it, and mark them `merged`. Keep their PR, findings and summaries from the run file if it is valid (`check-run-file.sh`).
 - Otherwise, update the default branch, create `feature/<slug>` from it and push it.
 - If `tickets.md` or `spec.md` is uncommitted, commit them on `feature/<slug>` and push.
-- Write the run file: `running`, every ticket in plan order, and `started` kept from the old file on a resume.
+- Write the run file: `running`, every ticket in plan order, `finished` null, and `started` kept from the old file on a resume.
 
 ## 3. Per ticket, in order
 
@@ -49,7 +49,7 @@ Keep the run file as [RUN-FILE.md](./RUN-FILE.md) describes, and write it on eve
 
 - Call the Skill tool with `comprehensive-review`, with the default branch as the fixed point. Do not fix its findings. Set `review` to `running` before, and to `done` with the finding count after.
 - Open one PR from `feature/<slug>` into the default branch, as the issue-tracker skill says. On GitHub, the body starts with a `Closes #<n>` line per ticket. Then the spec line, a list of the ticket PRs with one line each, and the review's findings under `## Review findings`.
-- Set `finalPr` and the run to `done`.
+- Set `finalPr`, the run to `done`, and `finished` to the current UTC time.
 - Jira: move every ticket to `in review`.
 - Report: the final PR link, the ticket PRs, and everything left open, grouped by ticket.
 

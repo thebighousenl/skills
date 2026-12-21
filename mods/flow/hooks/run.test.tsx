@@ -239,3 +239,77 @@ test('the segments in order: user text, work, run, modes', async ($, on) => {
   await $.session.start({ cwd: TOP, surface: 'terminal', isInteractive: true })
   expect(await statusLine($)).toBe(`mine${SEP}shop${SEP}implement-all 1/2${SEP}concise`)
 })
+
+// Records the toasts the plugin shows, marked as it marks them, and the sounds it plays.
+function toasts(on: On) {
+  const shown: string[] = []
+  const sounds: string[] = []
+  on('ui.toast', (_, e) => {
+    shown.push(`${e.text}${e.timeoutMs ? ' (stays)' : ''}`)
+    return { value: undefined }
+  })
+  on('audio.play', (_, e) => {
+    if (e.clip.asset) sounds.push(e.clip.asset)
+    return { value: undefined }
+  })
+  return { shown, sounds }
+}
+
+const RAISED: string[][] = [
+  [], [], [],
+  ['✓ #1 Cart merged into feature/shop (1/3)', '? /implement-all shop #2 asks: 204 or 404? (stays)'],
+  ['✗ /implement-all shop paused at #2: CI failed twice (stays)'],
+  ['✓ #2 Checkout merged into feature/shop (2/3)', '✓ #3 Receipt merged into feature/shop (3/3)'],
+  ['✓ /implement-all shop done, final PR #60'],
+]
+
+test('a run from plan to final PR raises its toasts as its state changes', async ($, on) => {
+  const world: World = { mtime: 0, opened: [] }
+  engine(on, world)
+  const { shown, sounds } = toasts(on)
+  await $.session.start({ cwd: TOP, surface: 'terminal', isInteractive: true })
+  await $.skill.prompt({ skill: 'implement-all', text: 'ARGUMENTS: shop' })
+  for (const [i, [name, run]] of SEQUENCE.entries()) {
+    shown.length = 0
+    await write($, world, JSON.stringify(run))
+    expect([name, ...shown]).toEqual([name, ...RAISED[i]!])
+  }
+  expect(sounds).toEqual(['sounds/needs-you.wav', 'sounds/needs-you.wav'])
+})
+
+const QUESTION = file([MERGED_1, ticket('#2', 'Checkout', ['#1'], { state: 'question', question: '204 or 404?' })])
+const BUILDING = file([MERGED_1, ticket('#2', 'Checkout', ['#1'], { state: 'building' })])
+
+test('toast keys: the same question twice shows one toast', async ($, on) => {
+  const world: World = { mtime: 1, opened: [], run: JSON.stringify(BUILDING) }
+  engine(on, world, { [`run:${TOP}/.git`]: 'shop' })
+  const { shown } = toasts(on)
+  await $.session.start({ cwd: TOP, surface: 'terminal', isInteractive: true })
+  await write($, world, JSON.stringify(QUESTION))
+  await write($, world, JSON.stringify(BUILDING))
+  await write($, world, JSON.stringify(QUESTION))
+  expect(shown).toEqual(['? /implement-all shop #2 asks: 204 or 404? (stays)'])
+})
+
+test('toast keys: a key shown in an earlier session or before a reload is not shown again', async ($, on) => {
+  const world: World = { mtime: 1, opened: [], run: JSON.stringify(BUILDING) }
+  const key = `toast:run:shop:2026-12-21T10:00:00Z:#2:question:${[...'204 or 404?'].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36)}`
+  engine(on, world, { [`run:${TOP}/.git`]: 'shop', [key]: true })
+  const { shown } = toasts(on)
+  await $.session.start({ cwd: TOP, surface: 'terminal', isInteractive: true })
+  await write($, world, JSON.stringify(QUESTION))
+  expect(shown).toEqual([])
+})
+
+test('a resumed run raises nothing for what it found, and an unreadable file raises nothing', async ($, on) => {
+  const world: World = { mtime: 1, opened: [], run: JSON.stringify(file([MERGED_1, ticket('#2', 'Checkout', ['#1'], { state: 'question', question: 'x?' })], { state: 'paused' })) }
+  engine(on, world)
+  const { shown } = toasts(on)
+  await $.session.start({ cwd: TOP, surface: 'terminal', isInteractive: true })
+  await $.skill.prompt({ skill: 'implement-all', text: 'ARGUMENTS: shop' })
+  await write($, world, '{"version": 1, "tick')
+  await write($, world, JSON.stringify(file([MERGED_1, MERGED_2], { state: 'done', finalPr: 60 })))
+  expect(shown).toEqual([])
+  await write($, world, JSON.stringify(file([MERGED_1, MERGED_2, MERGED_3], { state: 'done', finalPr: 60 })))
+  expect(shown).toEqual(['✓ #3 Receipt merged into feature/shop (3/3)'])
+})

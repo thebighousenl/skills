@@ -25,7 +25,7 @@ type Repo = {
   specDirs?: string[]
   gh?: false // gh missing, logged out or offline
   issues?: Record<number, { state: 'OPEN' | 'CLOSED'; body?: string; title?: string }>
-  pr?: { number: number; state: 'OPEN' | 'CLOSED' | 'MERGED' }
+  pr?: { number: number; state: 'OPEN' | 'CLOSED' | 'MERGED'; headRefOid?: string; statusCheckRollup?: object[]; reviews?: object[]; comments?: object[] }
   ghCalls?: string[] // every gh call, filled in by the mock
 }
 
@@ -53,7 +53,7 @@ function repo(on: On, r: Repo, store: Record<string, unknown> = {}) {
       const issue = r.issues?.[Number(args.match(/^issue view (\d+) /)?.[1])]
       if (issue && args.endsWith('--json state --jq .state')) return ran(`${issue.state}\n`)
       if (issue && args.endsWith('--json body,title')) return ran(JSON.stringify({ body: issue.body ?? '', title: issue.title ?? '' }))
-      if (args === `pr view ${r.branch ?? 'main'} --json number,state,url`) {
+      if (args === `pr view ${r.branch ?? 'main'} --json number,state,url,headRefOid,statusCheckRollup,reviews,comments`) {
         return r.pr
           ? ran(JSON.stringify({ ...r.pr, url: `https://example.test/pull/${r.pr.number}` }))
           : ran('', 1, `no pull requests found for branch "${r.branch ?? 'main'}"`)
@@ -362,4 +362,97 @@ test('a ticket\'s title is asked of gh once and kept; a slug kept without a titl
   await $.skill.prompt({ skill: 'implement', text: 'ARGUMENTS: #2' })
   await $.turn.complete(turn)
   expect(r.ghCalls!.filter(c => c === 'issue view 2 --json body,title')).toHaveLength(1)
+})
+
+// Records the toasts the plugin shows; `(stays)` marks the needs-you kind.
+function toasts(on: On) {
+  const shown: string[] = []
+  on('ui.toast', (_, e) => {
+    shown.push(`${e.text}${e.timeoutMs ? ' (stays)' : ''}`)
+    return { value: undefined }
+  })
+  on('audio.play', () => ({ value: undefined }))
+  return shown
+}
+
+// The session is busy (a turn runs) or idle, as $.session.info() answers.
+function session(on: On, status: () => 'busy' | 'idle') {
+  on('session.info', () => ({ value: { state: { status: status() } } as never }))
+}
+
+// simple-review's SKILL.md, word for word; scripts/check-skills.sh fails when the skill no longer holds this line.
+const CLOSING_RULE = 'End with one line: `<N> findings, worst: <the worst one>`, or `0 findings`.'
+const [MANY, NONE] = [...CLOSING_RULE.matchAll(/`([^`]+)`/g)].map(m => m[1]!)
+const REPORT = { agentId: 'a1', subagentType: 'general-purpose', provider: { plugin: 'engine', tier: 'core' }, status: 'completed' } as const
+
+test('simple-review\'s closing line, as the skill writes it, raises a done toast', async ($, on) => {
+  repo(on, { branch: '2-checkout', committedOn: '2026-12-20', files: SPLIT, issues: issues('CLOSED', 'OPEN', 'OPEN') })
+  on('skill.prompt', (_, e) => ({ text: e.text }))
+  on('agent.report', (_, e) => ({ text: e.text }))
+  const shown = toasts(on)
+  await $.session.start({ cwd: TOP, surface: 'terminal', isInteractive: true })
+  const line = MANY!.replace('<N>', '2').replace('<the worst one>', 'Empty cart returns 500')
+  for (const [id, last] of [['a1', line], ['a2', NONE!], ['a3', 'All good.']] as const) {
+    await $.skill.prompt({ skill: 'simple-review', text: '# Simple review' })
+    await $.agent.report({ ...REPORT, agentId: id, text: `## Standards\nnone\n\n${last}\n` } as never)
+  }
+  expect(shown).toEqual([
+    '✓ simple-review of 2-checkout: 2 findings, worst: Empty cart returns 500',
+    '✓ simple-review of 2-checkout: 0 findings',
+  ])
+})
+
+test('no done toast while busy for a report in front of the user; one for a sub-agent\'s own review', async ($, on) => {
+  let status: 'busy' | 'idle' = 'busy'
+  repo(on, { branch: '2-checkout', committedOn: '2026-12-20', files: SPLIT, issues: issues('CLOSED', 'OPEN', 'OPEN') })
+  on('skill.prompt', (_, e) => ({ text: e.text }))
+  on('agent.report', (_, e) => ({ text: e.text }))
+  session(on, () => status)
+  const shown = toasts(on)
+  await $.session.start({ cwd: TOP, surface: 'terminal', isInteractive: true })
+  const report = (agentId: string, parentAgentId?: string) => ({ ...REPORT, agentId, parentAgentId, text: '0 findings' }) as never
+  await $.skill.prompt({ skill: 'simple-review', text: '# Simple review' })
+  await $.agent.report(report('a1'))
+  expect(shown).toEqual([])
+  await $.skill.prompt({ skill: 'simple-review', text: '# Simple review' })
+  await $.agent.report(report('a2', 'ticket-agent'))
+  status = 'idle'
+  await $.skill.prompt({ skill: 'simple-review', text: '# Simple review' })
+  await $.agent.report(report('a3'))
+  expect(shown).toEqual(['✓ simple-review of 2-checkout: 0 findings', '✓ simple-review of 2-checkout: 0 findings'])
+})
+
+test('the PR poll raises a failing check once per commit, a new review comment, and the merge', async ($, on) => {
+  const clock = mock.clock(on)
+  const r: Repo = { branch: 'feature/shop', committedOn: '2026-12-20', files: SPLIT, issues: issues('CLOSED', 'CLOSED', 'CLOSED'),
+    pr: { number: 12, state: 'OPEN', headRefOid: 'h1', statusCheckRollup: [{ name: 'test', conclusion: 'SUCCESS' }], comments: [{ id: 'c0', author: { login: 'bob' } }] } }
+  repo(on, r)
+  session(on, () => 'busy')
+  const shown = toasts(on)
+  await $.session.start({ cwd: TOP, surface: 'terminal', isInteractive: true })
+  expect(shown).toEqual([])
+  r.pr = { ...r.pr!, statusCheckRollup: [{ name: 'test', conclusion: 'FAILURE' }, { context: 'lint', state: 'ERROR' }, { name: 'build', conclusion: '' }] }
+  await clock.advance(5 * 60_000)
+  await clock.advance(5 * 60_000)
+  expect(shown).toEqual(['✗ PR #12: test, lint failed (stays)'])
+  r.pr = { ...r.pr!, headRefOid: 'h2', reviews: [{ id: 'r1', state: 'APPROVED', author: { login: 'carol' } }, { id: 'r2', state: 'CHANGES_REQUESTED', author: { login: 'alice' } }] }
+  await clock.advance(5 * 60_000)
+  expect(shown.slice(1)).toEqual(['✗ PR #12: test, lint failed (stays)', '? PR #12: new review comment by alice (stays)'])
+  r.pr = { ...r.pr!, state: 'MERGED', statusCheckRollup: [] }
+  await clock.advance(5 * 60_000)
+  expect(shown.slice(3)).toEqual(['✓ PR #12 merged'])
+})
+
+test('a sub-agent saving a research file raises a done toast; other files and the main loop do not', async ($, on) => {
+  repo(on, { branch: 'feature/shop', files: SPLIT })
+  on('tool.call', () => ({ result: {} }))
+  const shown = toasts(on)
+  await $.session.start({ cwd: TOP, surface: 'terminal', isInteractive: true })
+  const write = (file_path: string, agentId?: string) => $.tool.call({ tool: 'Write', file_path, content: 'x', agentId } as never)
+  await write(`${TOP}/docs/specs/shop/research.md`, 'r1')
+  await write(`${TOP}/docs/specs/shop/research.md`, 'r1')
+  await write(`${TOP}/docs/research/gh-checks.md`, 'r2')
+  await write(`${TOP}/docs/research/main.md`)
+  await write(`${TOP}/docs/specs/shop/spec.md`, 'r3')
+  expect(shown).toEqual(['✓ research saved specs/shop/research.md', '✓ research saved docs/research/gh-checks.md'])
 })

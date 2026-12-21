@@ -21,6 +21,7 @@ type Repo = {
   branch?: string
   files?: Record<string, string>
   committedOn?: string // the day of the spec's last commit; unset when it has none
+  isReviewCommit?: boolean // the spec's last commit is the one that added its Reviewed: line
   specDirs?: string[]
 }
 
@@ -44,7 +45,8 @@ function repo(on: On, r: Repo, store: Record<string, unknown> = {}) {
     const args = e.argv.slice(1).join(' ')
     if (args.startsWith('rev-parse')) return ran(`${TOP}\n${TOP}/.git\n`)
     if (args === 'branch --show-current') return ran(`${r.branch ?? 'main'}\n`)
-    if (args === `log -1 --format=%cs -- ${SPEC}`) return ran(r.committedOn ? `${r.committedOn}\n` : '')
+    if (args === `log -1 --format=%H %as -- ${SPEC}`) return ran(r.committedOn ? `last ${r.committedOn}\n` : '')
+    if (args === `log -1 --format=%H -SReviewed: 2026-12-20 -- ${SPEC}`) return ran(r.isReviewCommit ? 'last\n' : 'older\n')
     return ran('', 1)
   })
   on('session.start', (_, e) => ({ cwd: e.cwd }))
@@ -79,6 +81,10 @@ const TABLE: [string, Repo, Record<string, unknown>, string[]][] = [
     ['shop', '✓ spec', '✓ reviewed', '▸ committed', '○ tickets', '○ implement', '○ review', '○ PR', 'next: commit the spec']],
   ['reviewed, committed the same day', { branch: 'feature/shop', committedOn: '2026-12-20', files: { [`${TOP}/CLAUDE.local.md`]: LOCAL, [SPEC]: REVIEWED } }, {},
     ['shop', '✓ spec', '✓ reviewed', '✓ committed', '▸ tickets', '○ implement', '○ review', '○ PR', 'next: /to-tickets shop']],
+  ['reviewed, the review committed a day later', { branch: 'feature/shop', committedOn: '2026-12-21', isReviewCommit: true, files: { [`${TOP}/CLAUDE.local.md`]: LOCAL, [SPEC]: REVIEWED } }, {},
+    ['shop', '✓ spec', '✓ reviewed', '✓ committed', '▸ tickets', '○ implement', '○ review', '○ PR', 'next: /to-tickets shop']],
+  ['a Reviewed: line below the title section does not count', { branch: 'feature/shop', files: { [`${TOP}/CLAUDE.local.md`]: LOCAL, [SPEC]: '# Shop\n\n## Problem\n\nReviewed: 2026-12-20\n' } }, {},
+    ['shop', '✓ spec', '▸ reviewed', '○ committed', '○ tickets', '○ implement', '○ review', '○ PR', 'next: review-spec']],
   ['reviewed then changed', { branch: 'feature/shop', committedOn: '2026-12-21', files: { [`${TOP}/CLAUDE.local.md`]: LOCAL, [SPEC]: REVIEWED } }, {},
     ['shop', '✓ spec', '▸ reviewed', '✓ committed', '○ tickets', '○ implement', '○ review', '○ PR', 'next: review-spec']],
   ['other branch, last slug kept', { branch: 'main', files: { [`${TOP}/CLAUDE.local.md`]: LOCAL, [SPEC]: '# Shop' } },

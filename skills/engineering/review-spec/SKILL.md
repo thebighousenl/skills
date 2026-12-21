@@ -33,6 +33,6 @@ Repeat from step 1 until no gaps are left, or the user stops.
 
 ## 4. Record
 
-Write `Reviewed: <today as YYYY-MM-DD>` on its own line under the spec's title, or update the date if the line is there. The `flow` band reads it: a commit to the spec on a later day marks the review as to do again.
+Write `Reviewed: <today as YYYY-MM-DD>` on its own line under the spec's title, or update the date if the line is there. The `flow` band reads it: a later commit that changes the spec on a later day marks the review as to do again.
 
 Report: the questions resolved, and any `TODO(open)` left.

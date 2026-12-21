@@ -77,11 +77,14 @@ async function readBand($: EngineInterface): Promise<Band> {
   const spec = await readFile($, specFile)
   if (spec !== null) {
     done.push('spec')
-    const reviewedOn = spec.match(/^Reviewed:[ \t]*(\d{4}-\d{2}-\d{2})[ \t]*$/m)?.[1]
-    const committedOn = await git($, ['log', '-1', '--format=%cs', '--', specFile])
-    // Day precision: a commit on the review's own day is the review's commit, so only a later day undoes it.
-    if (reviewedOn && (!committedOn || committedOn <= reviewedOn)) done.push('reviewed')
-    if (committedOn) done.push('committed')
+    // Only above the first section, so a quoted `Reviewed:` line in the body does not count.
+    const reviewed = spec.split(/^## /m)[0]?.match(/^Reviewed:[ \t]*(\d{4}-\d{2}-\d{2})[ \t]*$/m)
+    // Author dates survive a rebase. The commit that adds the line, and any commit on the review's day, are the review's own.
+    const [last, committedOn] = (await git($, ['log', '-1', '--format=%H %as', '--', specFile]))?.split(' ') ?? []
+    const isReviewed = reviewed && (!last || committedOn! <= reviewed[1]! ||
+      last === (await git($, ['log', '-1', '--format=%H', `-S${reviewed[0]}`, '--', specFile])))
+    if (isReviewed) done.push('reviewed')
+    if (last) done.push('committed')
   }
   return { slug, done }
 }

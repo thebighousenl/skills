@@ -22,7 +22,9 @@ export async function readRepo($: EngineInterface) {
   const dirs = await git($, ['rev-parse', '--show-toplevel', '--path-format=absolute', '--git-common-dir'])
   if (dirs === null) return null
   const [top = '', common = top] = dirs.split('\n')
-  const specs = (await readFile($, `${top}/CLAUDE.local.md`))?.match(/^Specs:[ \t]*(\S+)/m)?.[1]
+  // CLAUDE.local.md is untracked, so a worktree has none of its own: read the main checkout's, beside the common dir.
+  const local = (await readFile($, `${top}/CLAUDE.local.md`)) ?? (await readFile($, `${common.replace(/\/\.git$/, '')}/CLAUDE.local.md`))
+  const specs = local?.match(/^Specs:[ \t]*(\S+)/m)?.[1]
   return specs ? { common, specs: `${top}/${specs.replace(/\/+$/, '')}` } : null
 }
 

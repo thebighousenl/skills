@@ -18,6 +18,7 @@ const REVIEWED = '# Shop\n\nReviewed: 2026-12-20\n\n## Problem\n'
 
 type Repo = {
   isGit?: boolean
+  worktree?: string // the worktree's top, when the session runs in one; the main checkout stays at TOP
   branch?: string
   files?: Record<string, string>
   committedOn?: string // the day of the spec's last commit; unset when it has none
@@ -61,7 +62,7 @@ function repo(on: On, r: Repo, store: Record<string, unknown> = {}) {
       return ran('', 1, 'unknown')
     }
     if (r.isGit === false) return ran('', 128)
-    if (args.startsWith('rev-parse')) return ran(`${TOP}\n${TOP}/.git\n`)
+    if (args.startsWith('rev-parse')) return ran(`${r.worktree ?? TOP}\n${TOP}/.git\n`)
     if (args === 'branch --show-current') return ran(`${r.branch ?? 'main'}\n`)
     if (args === `log -1 --format=%H %as -- ${SPEC}`) return ran(r.committedOn ? `last ${r.committedOn}\n` : '')
     if (args === `log -1 --format=%H -SReviewed: 2026-12-20 -- ${SPEC}`) return ran(r.isReviewCommit ? 'last\n' : 'older\n')
@@ -336,6 +337,8 @@ const LINES: [string, Repo, Record<string, unknown>, string, string][] = [
   ['every step done: no step', { branch: 'feature/shop', committedOn: '2026-12-20', files: SPLIT, issues: issues('CLOSED', 'CLOSED', 'CLOSED'), pr: { number: 12, state: 'OPEN' } },
     { [`reviewed:${TOP}/.git`]: ['feature/shop'] }, 'shop', 'shop'],
   ['no current spec: nothing added', { files: { [`${TOP}/CLAUDE.local.md`]: LOCAL } }, {}, 'mine', 'mine'],
+  ['in a worktree, CLAUDE.local.md is read from the main checkout', { worktree: '/w', branch: 'feature/shop', files: { [`${TOP}/CLAUDE.local.md`]: LOCAL, '/w/docs/specs/shop/spec.md': '# Shop\n' }, gh: false }, {},
+    'shop', 'shop · ▸ reviewed'],
   ['a spec line naming .. is no slug', { branch: '2-checkout', committedOn: '2026-12-20', files: SPLIT, issues: { 2: { state: 'OPEN', title: 'Checkout', body: 'Spec: docs/specs/../spec.md' } } }, {},
     'mine', 'mine'],
   ['a spec line with an escape is no slug', { branch: '2-checkout', committedOn: '2026-12-20', files: SPLIT, issues: { 2: { state: 'OPEN', title: 'Checkout', body: 'Spec: docs/specs/sh\x1b[8mop/spec.md' } } }, {},

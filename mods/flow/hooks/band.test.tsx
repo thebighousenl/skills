@@ -25,7 +25,7 @@ type Repo = {
   specDirs?: string[]
   gh?: false // gh missing, logged out or offline
   issues?: Record<number, { state: 'OPEN' | 'CLOSED'; body?: string; title?: string }>
-  pr?: { number: number; state: 'OPEN' | 'CLOSED' | 'MERGED'; headRefOid?: string; statusCheckRollup?: object[]; reviews?: object[]; comments?: object[] }
+  pr?: { number: number; state: 'OPEN' | 'CLOSED' | 'MERGED'; author?: object; headRefOid?: string; statusCheckRollup?: object[]; reviews?: object[]; comments?: object[] }
   ghCalls?: string[] // every gh call, filled in by the mock
 }
 
@@ -53,7 +53,7 @@ function repo(on: On, r: Repo, store: Record<string, unknown> = {}) {
       const issue = r.issues?.[Number(args.match(/^issue view (\d+) /)?.[1])]
       if (issue && args.endsWith('--json state --jq .state')) return ran(`${issue.state}\n`)
       if (issue && args.endsWith('--json body,title')) return ran(JSON.stringify({ body: issue.body ?? '', title: issue.title ?? '' }))
-      if (args === `pr view ${r.branch ?? 'main'} --json number,state,url,headRefOid,statusCheckRollup,reviews,comments`) {
+      if (args === `pr view ${r.branch ?? 'main'} --json number,state,url,author,headRefOid,statusCheckRollup,reviews,comments`) {
         return r.pr
           ? ran(JSON.stringify({ ...r.pr, url: `https://example.test/pull/${r.pr.number}` }))
           : ran('', 1, `no pull requests found for branch "${r.branch ?? 'main'}"`)
@@ -422,10 +422,10 @@ test('no done toast while busy for a report in front of the user; one for a sub-
   expect(shown).toEqual(['✓ simple-review of 2-checkout: 0 findings', '✓ simple-review of 2-checkout: 0 findings'])
 })
 
-test('the PR poll raises a failing check once per commit, a new review comment, and the merge', async ($, on) => {
+test('the PR poll raises a failing check once per commit, a new review comment by another, and the merge', async ($, on) => {
   const clock = mock.clock(on)
   const r: Repo = { branch: 'feature/shop', committedOn: '2026-12-20', files: SPLIT, issues: issues('CLOSED', 'CLOSED', 'CLOSED'),
-    pr: { number: 12, state: 'OPEN', headRefOid: 'h1', statusCheckRollup: [{ name: 'test', conclusion: 'SUCCESS' }], comments: [{ id: 'c0', author: { login: 'bob' } }] } }
+    pr: { number: 12, state: 'OPEN', author: { login: 'me' }, headRefOid: 'h1', statusCheckRollup: [{ name: 'test', conclusion: 'SUCCESS' }], comments: [{ id: 'c0', author: { login: 'bob' } }] } }
   repo(on, r)
   session(on, () => 'busy')
   const shown = toasts(on)
@@ -435,7 +435,7 @@ test('the PR poll raises a failing check once per commit, a new review comment, 
   await clock.advance(5 * 60_000)
   await clock.advance(5 * 60_000)
   expect(shown).toEqual(['✗ PR #12: test, lint failed (stays)'])
-  r.pr = { ...r.pr!, headRefOid: 'h2', reviews: [{ id: 'r1', state: 'APPROVED', author: { login: 'carol' } }, { id: 'r2', state: 'CHANGES_REQUESTED', author: { login: 'alice' } }] }
+  r.pr = { ...r.pr!, headRefOid: 'h2', reviews: [{ id: 'r1', state: 'APPROVED', author: { login: 'carol' } }, { id: 'r2', state: 'CHANGES_REQUESTED', author: { login: 'alice' } }, { id: 'r3', state: 'COMMENTED', author: { login: 'me' } }] }
   await clock.advance(5 * 60_000)
   expect(shown.slice(1)).toEqual(['✗ PR #12: test, lint failed (stays)', '? PR #12: new review comment by alice (stays)'])
   r.pr = { ...r.pr!, state: 'MERGED', statusCheckRollup: [] }

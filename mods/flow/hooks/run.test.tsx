@@ -301,15 +301,15 @@ test('toast keys: a key shown in an earlier session or before a reload is not sh
   expect(shown).toEqual([])
 })
 
-test('a resumed run raises nothing for what it found, and an unreadable file raises nothing', async ($, on) => {
+test('a resumed run raises nothing for what it found; an unreadable file raises nothing, and what changed across it still raises', async ($, on) => {
   const world: World = { mtime: 1, opened: [], run: JSON.stringify(file([MERGED_1, ticket('#2', 'Checkout', ['#1'], { state: 'question', question: 'x?' })], { state: 'paused' })) }
   engine(on, world)
   const { shown } = toasts(on)
   await $.session.start({ cwd: TOP, surface: 'terminal', isInteractive: true })
   await $.skill.prompt({ skill: 'implement-all', text: 'ARGUMENTS: shop' })
-  await write($, world, '{"version": 1, "tick')
-  await write($, world, JSON.stringify(file([MERGED_1, MERGED_2], { state: 'done', finalPr: 60 })))
   expect(shown).toEqual([])
-  await write($, world, JSON.stringify(file([MERGED_1, MERGED_2, MERGED_3], { state: 'done', finalPr: 60 })))
-  expect(shown).toEqual(['✓ #3 Receipt merged into feature/shop (3/3)'])
+  await write($, world, '{"version": 1, "tick')
+  expect(shown).toEqual([])
+  await write($, world, JSON.stringify(file([MERGED_1, MERGED_2], { state: 'done', finalPr: 60 })))
+  expect(shown).toEqual(['✓ #2 Checkout merged into feature/shop (2/2)', '✓ /implement-all shop done, final PR #60'])
 })

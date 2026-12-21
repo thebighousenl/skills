@@ -55,7 +55,8 @@ export type RunFile = {
 }
 
 // The run file the pane follows; `stamp` is its mtime, empty when it does not exist.
-export type Run = { slug: string; path: string; stamp: string; file: RunFile | 'missing' | 'unreadable' } | null
+// `good` is the last readable file, so a change across an unreadable read still raises its toasts.
+export type Run = { slug: string; path: string; stamp: string; file: RunFile | 'missing' | 'unreadable'; good?: RunFile } | null
 
 declare module 'claude-code' {
   interface PluginState {

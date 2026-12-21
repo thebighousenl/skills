@@ -108,7 +108,7 @@ async function readTracker($: EngineInterface, key: string, tickets: number[], b
   if (states.some(ran => ran?.exitCode !== 0 && !/could not resolve/i.test(ran?.stderr ?? ''))) return unavailable
   let pr: Pr | null = null
   if (branch) {
-    const ran = await gh($, ['pr', 'view', branch, '--json', 'number,state,url,headRefOid,statusCheckRollup,reviews,comments'])
+    const ran = await gh($, ['pr', 'view', branch, '--json', 'number,state,url,author,headRefOid,statusCheckRollup,reviews,comments'])
     if (ran?.exitCode === 0) {
       try {
         pr = toPr(JSON.parse(ran.stdout))

@@ -81,15 +81,17 @@ type GhPr = {
   number: number
   state: Pr['state']
   url: string
+  author?: { login?: string }
   headRefOid?: string
   statusCheckRollup?: { name?: string; context?: string; conclusion?: string; state?: string }[]
   reviews?: { id: string; state?: string; author?: { login?: string } }[]
   comments?: { id: string; author?: { login?: string } }[]
 }
 
-// `gh pr view --json` as a Pr: the failing checks, and the review comments (an approval is none).
+// `gh pr view --json` as a Pr: the failing checks, and the review comments (an approval is none) of others than the PR's author.
 export function toPr(json: GhPr): Pr {
   const notes = [...(json.reviews ?? []).filter(r => r.state !== 'APPROVED'), ...(json.comments ?? [])]
+    .filter(n => !json.author?.login || n.author?.login !== json.author.login)
   return {
     number: json.number,
     state: json.state,

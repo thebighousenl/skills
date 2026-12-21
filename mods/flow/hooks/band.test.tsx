@@ -14,12 +14,13 @@ const BAND_PROPS = {
   view: {},
 }
 const LOCAL = 'Tracker: github\nSpecs: docs/specs\n'
+const REVIEWED = '# Shop\n\nReviewed: 2026-12-20\n\n## Problem\n'
 
 type Repo = {
   isGit?: boolean
   branch?: string
   files?: Record<string, string>
-  isCommitted?: boolean
+  committedOn?: string // the day of the spec's last commit; unset when it has none
   specDirs?: string[]
 }
 
@@ -43,7 +44,7 @@ function repo(on: On, r: Repo, store: Record<string, unknown> = {}) {
     const args = e.argv.slice(1).join(' ')
     if (args.startsWith('rev-parse')) return ran(`${TOP}\n${TOP}/.git\n`)
     if (args === 'branch --show-current') return ran(`${r.branch ?? 'main'}\n`)
-    if (args === `log -1 --format=%h -- ${SPEC}`) return ran(r.isCommitted ? 'abc123\n' : '')
+    if (args === `log -1 --format=%cs -- ${SPEC}`) return ran(r.committedOn ? `${r.committedOn}\n` : '')
     return ran('', 1)
   })
   on('session.start', (_, e) => ({ cwd: e.cwd }))
@@ -72,7 +73,13 @@ const TABLE: [string, Repo, Record<string, unknown>, string[]][] = [
     ['shop', '▸ spec', ...ALL_TODO, 'next: /to-spec']],
   ['spec', { branch: 'feature/shop', files: { [`${TOP}/CLAUDE.local.md`]: LOCAL, [SPEC]: '# Shop' } }, {},
     ['shop', '✓ spec', '▸ reviewed', '○ committed', '○ tickets', '○ implement', '○ review', '○ PR', 'next: review-spec']],
-  ['committed', { branch: 'feature/shop', isCommitted: true, files: { [`${TOP}/CLAUDE.local.md`]: LOCAL, [SPEC]: '# Shop' } }, {},
+  ['committed', { branch: 'feature/shop', committedOn: '2026-12-20', files: { [`${TOP}/CLAUDE.local.md`]: LOCAL, [SPEC]: '# Shop' } }, {},
+    ['shop', '✓ spec', '▸ reviewed', '✓ committed', '○ tickets', '○ implement', '○ review', '○ PR', 'next: review-spec']],
+  ['reviewed, not committed yet', { branch: 'feature/shop', files: { [`${TOP}/CLAUDE.local.md`]: LOCAL, [SPEC]: REVIEWED } }, {},
+    ['shop', '✓ spec', '✓ reviewed', '▸ committed', '○ tickets', '○ implement', '○ review', '○ PR', 'next: commit the spec']],
+  ['reviewed, committed the same day', { branch: 'feature/shop', committedOn: '2026-12-20', files: { [`${TOP}/CLAUDE.local.md`]: LOCAL, [SPEC]: REVIEWED } }, {},
+    ['shop', '✓ spec', '✓ reviewed', '✓ committed', '▸ tickets', '○ implement', '○ review', '○ PR', 'next: /to-tickets shop']],
+  ['reviewed then changed', { branch: 'feature/shop', committedOn: '2026-12-21', files: { [`${TOP}/CLAUDE.local.md`]: LOCAL, [SPEC]: REVIEWED } }, {},
     ['shop', '✓ spec', '▸ reviewed', '✓ committed', '○ tickets', '○ implement', '○ review', '○ PR', 'next: review-spec']],
   ['other branch, last slug kept', { branch: 'main', files: { [`${TOP}/CLAUDE.local.md`]: LOCAL, [SPEC]: '# Shop' } },
     { [`slug:${TOP}/.git`]: 'shop' },
@@ -125,7 +132,7 @@ test('a commit shows on the band after the turn, not while drawing', async ($, o
   repo(on, r)
   on('turn.complete', (_, e) => ({ text: e.answer }))
   const { ui } = await band($, 'terminal')
-  r.isCommitted = true
+  r.committedOn = '2026-12-20'
   expect((await ui.find({ type: 'Text', text: /committed/ }))?.text).toBe('○ committed')
   await $.turn.complete({ answer: 'done', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer' })
   expect((await ui.find({ type: 'Text', text: /committed/ }))?.text).toBe('✓ committed')

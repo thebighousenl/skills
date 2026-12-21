@@ -74,9 +74,14 @@ async function readBand($: EngineInterface): Promise<Band> {
   if (!slug) return null
   const specFile = `${repo.specs}/${slug}/spec.md`
   const done: Step[] = []
-  if ((await readFile($, specFile)) !== null) {
+  const spec = await readFile($, specFile)
+  if (spec !== null) {
     done.push('spec')
-    if (await git($, ['log', '-1', '--format=%h', '--', specFile])) done.push('committed')
+    const reviewedOn = spec.match(/^Reviewed:[ \t]*(\d{4}-\d{2}-\d{2})[ \t]*$/m)?.[1]
+    const committedOn = await git($, ['log', '-1', '--format=%cs', '--', specFile])
+    // Day precision: a commit on the review's own day is the review's commit, so only a later day undoes it.
+    if (reviewedOn && (!committedOn || committedOn <= reviewedOn)) done.push('reviewed')
+    if (committedOn) done.push('committed')
   }
   return { slug, done }
 }

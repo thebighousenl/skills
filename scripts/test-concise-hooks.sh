@@ -2,7 +2,7 @@
 # Self-check for the concise skill's hook script, with state in a throwaway file.
 set -euo pipefail
 
-HOOK="$(cd "$(dirname "$0")/.." && pwd)/skills/in-progress/concise/hooks/concise.sh"
+HOOK="$(cd "$(dirname "$0")/.." && pwd)/skills/productivity/concise/hooks/concise.sh"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 export CONCISE_STATE="$TMP/state/concise-mode"

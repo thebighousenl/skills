@@ -5,7 +5,7 @@ import type { Band, Modes, Pr, Run, Step, Tracker } from '../types'
 import { asSlug, findSlug, git, printable, readFile, readRepo, slugKey } from './repo'
 import type { Repo } from './repo'
 import { registerRun, reloadRun, runSegment, startRun } from './run'
-import { prToasts, raise, registerToasts, reviewToasts, toPr } from './toasts'
+import { isReviewReport, prToasts, raise, registerToasts, reviewToasts, toPr } from './toasts'
 
 const modes = atom({ plugin: 'flow', key: 'modes' } as const, { concise: false, ponytail: null } as Modes)
 const band = atom({ plugin: 'flow', key: 'band' } as const, null as Band)
@@ -36,10 +36,14 @@ const NEXT: Record<Step, (b: NonNullable<Band>) => string> = {
   reviewed: () => 'review-spec',
   committed: () => 'commit the spec',
   tickets: b => `/to-tickets ${b.slug} or /implement ${b.slug}`,
-  implement: b => `/implement-all ${b.slug}`,
-  review: b => (b.ticket ? 'simple-review' : 'comprehensive-review'),
+  implement: b => `/${b.ticketCount ? 'implement-all' : 'implement'} ${b.slug}`,
+  review: b => (b.ticket || !b.ticketCount ? 'simple-review' : 'comprehensive-review'),
   PR: () => 'open the PR',
 }
+
+// Bash commands that can move a step, so the band follows a long turn like `/implement`'s. The second kind asks gh again.
+const MOVES_GIT = /\bgit\b[^\n;|&]*\s(switch|checkout|commit|merge|pull|rebase)\b/
+const MOVES_PR = /\bgh\s+pr\s+(create|merge|close|reopen)\b/
 
 const REVIEW_SKILLS = new Set(['simple-review', 'comprehensive-review'])
 
@@ -192,7 +196,11 @@ async function readBand($: EngineInterface, isTrackerDue: boolean, isPoll: boole
   const hasPr = known?.pr?.state === 'OPEN' || known?.pr?.state === 'MERGED'
   if (hasPr) done.push('PR')
   // A small spec, built whole by `/implement <slug>`, has no tickets: its review or PR shows it was built.
-  if (tickets.length === 0 && spec !== null && (isReviewed || hasPr)) done.push('tickets', 'implement')
+  // Before that, `feature/<slug>` with the spec already on the default branch shows the building started.
+  if (tickets.length === 0 && spec !== null) {
+    if (isReviewed || hasPr) done.push('tickets', 'implement')
+    else if (branch === `feature/${slug}` && (await git($, ['log', '-1', '--format=%H', 'origin/HEAD', '--', specFile]))) done.push('tickets')
+  }
   return {
     slug,
     done,
@@ -294,8 +302,10 @@ export const register: Register = on => {
   on('agent.report', async ($, e, next) => {
     const result = await next(e)
     // The first report after a review skill started is its sub-agent's; a failed or stopped one records nothing.
-    const branch = await read($, reviewing)
-    if (branch !== null) {
+    // An organization's policy can withhold `skill.prompt` from mods: then simple-review's closing line tells.
+    const branch = (await read($, reviewing)) ??
+      (isReviewReport(e.text) ? await git($, ['branch', '--show-current']) : null)
+    if (branch) {
       await update($, reviewing, () => null)
       if (e.status === 'completed') {
         await recordReview($, branch)
@@ -304,6 +314,13 @@ export const register: Register = on => {
         await refresh($)
       }
     }
+    return result
+  })
+
+  on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
+    const result = await next(e)
+    const isPrMove = MOVES_PR.test(e.command)
+    if (isPrMove || MOVES_GIT.test(e.command)) await refresh($, isPrMove)
     return result
   })
 

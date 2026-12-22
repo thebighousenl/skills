@@ -8,6 +8,8 @@ Start here when: there is an idea or a problem, but no ticket yet.
 
 [`/setup-tracker`](../skills/engineering/setup-tracker/SKILL.md) (once per repo) → [`research`](../skills/engineering/research/SKILL.md) (optional) → [`/to-spec`](../skills/engineering/to-spec/SKILL.md) → [`review-spec`](../skills/engineering/review-spec/SKILL.md) → commit the spec → [`/to-tickets <slug>`](../skills/engineering/to-tickets/SKILL.md) → [`/implement <ticket or slug>`](../skills/engineering/implement/SKILL.md), which runs [`simple-review`](../skills/engineering/simple-review/SKILL.md) once and fixes its findings before opening the PR. See [ADR 0002](./adr/0002-specs-in-repo-tickets-in-tracker.md). To build the whole spec in one run, use [`/implement-all <slug>`](../skills/in-progress/implement-all/SKILL.md) instead: it runs `/implement` per ticket on `feature/<slug>`, then [`comprehensive-review`](../skills/engineering/comprehensive-review/SKILL.md) on the whole feature, and opens one PR with its findings for you to merge. See [ADR 0006](./adr/0006-implement-all-merges-into-a-spec-branch.md).
 
+When customers or client staff will use the feature, optionally finish with [`/user-guide <feature>`](../skills/in-progress/user-guide/SKILL.md) for the end-user documentation. It also works on its own, for a feature that already exists.
+
 ## Small spec
 
 Start here when: the spec is small enough for one PR, so tickets add nothing.

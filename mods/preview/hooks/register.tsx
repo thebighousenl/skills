@@ -2,10 +2,13 @@ import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
 import type { Page } from '../types'
+import { fitColumns, splitTables } from './tables'
 
 const PANE = 'preview'
 // One drawing holds 100000 characters in all.
 const MAX = 90_000
+// Cells between two columns of a table.
+const GAP = 2
 
 const page = atom({ plugin: 'preview', key: 'page' } as const, null as Page | null)
 
@@ -52,9 +55,32 @@ export const register: Register = on => {
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Markdown, Text } = $.ui.resolve(e)
     const shown = await read($, page)
+    if (!shown) return <Text dimColor>Nothing to preview yet.</Text>
+    // The terminal's Markdown lays a table out for the whole terminal, not the pane, so tables are drawn here.
+    if (e.surface !== 'terminal') return <Markdown text={shown.text} />
+    const columns = e.props.bodyColumns
     return (
-      <Box flexDirection="column">
-        {shown ? <Markdown text={shown.text} /> : <Text dimColor>Nothing to preview yet.</Text>}
+      <Box flexDirection="column" gap={1}>
+        {splitTables(shown.text).map(part => {
+          if (typeof part === 'string') return <Markdown text={part} />
+          const widths = fitColumns(part.rows, columns - GAP * (part.rows[0]!.length - 1))
+          return (
+            <Box flexDirection="column">
+              {part.rows.map((row, r) => (
+                <Box flexDirection="column">
+                  {r > 0 && <Text dimColor>{'─'.repeat(columns)}</Text>}
+                  <Box flexDirection="row" gap={GAP}>
+                    {row.map((cell, c) => (
+                      <Box width={widths[c]!} flexShrink={0}>
+                        {r === 0 ? <Text weight="bold">{cell.replace(/\*\*|`/g, '')}</Text> : <Markdown text={cell} />}
+                      </Box>
+                    ))}
+                  </Box>
+                </Box>
+              ))}
+            </Box>
+          )
+        })}
       </Box>
     )
   })

@@ -2,6 +2,8 @@ import { expect, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
+import { fitColumns, splitTables } from './tables'
+
 const PANE_PROPS = {
   title: 'Preview',
   isFocused: false,
@@ -74,4 +76,29 @@ test('says when the pane is not visible, and names the path', async ($, on) => {
   const { result } = await show($, '/d/a.md')
   expect(result).toContain('not visible (too narrow)')
   expect(result).toContain('/d/a.md')
+})
+
+test('splits tables from the text, not inside a code fence', () => {
+  const text = 'Intro\n\n| A | B |\n|---|:-:|\n| **x** | a \\| b |\n| y |\n\nEnd\n\n```\n| C | D |\n|---|---|\n```'
+  expect(splitTables(text)).toEqual([
+    'Intro\n',
+    { rows: [['A', 'B'], ['**x**', 'a | b'], ['y', '']] },
+    '\nEnd\n\n```\n| C | D |\n|---|---|\n```',
+  ])
+  expect(splitTables('a | b\n\n---\nc')).toEqual(['a | b\n\n---\nc'])
+})
+
+test('fits columns in the room there is', () => {
+  expect(fitColumns([['ab', 'abcd']], 60)).toEqual([2, 4])
+  expect(fitColumns([['**abcd**', 'x'.repeat(80), 'y'.repeat(90)]], 56)).toEqual([4, 26, 26])
+})
+
+test('draws a table within the pane', async ($, on) => {
+  engine(on, { '/d/t.md': `Intro\n\n| List | Holds |\n|---|---|\n| **Recents** | ${'long '.repeat(40)}|` })
+  await show($, '/d/t.md')
+  const ui = await $.ui.mount({ plugin: 'preview', component: 'Pane', requestId: 'preview', surface: 'terminal', props: PANE_PROPS })
+  const widths = (await ui.findAll({ type: 'Box' })).map(b => b.props.width).filter(w => typeof w === 'number') as number[]
+  expect(widths).toEqual([7, 51, 7, 51])
+  expect((await ui.findAll({ type: 'Markdown' })).map(m => m.props.text)).toContain('**Recents**')
+  await ui.unmount()
 })

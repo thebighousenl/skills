@@ -22,6 +22,7 @@ type Repo = {
   branch?: string
   files?: Record<string, string>
   committedOn?: string // the day of the spec's last commit; unset when it has none
+  isOnDefault?: boolean // the spec is committed on the default branch
   isReviewCommit?: boolean // the spec's last commit is the one that added its Reviewed: line
   specDirs?: string[] // the folders under the specs folder; shop when unset
   otherBranchTickets?: number[] // tickets a tickets.md lists only in another branch's history
@@ -68,6 +69,7 @@ function repo(on: On, r: Repo, store: Record<string, unknown> = {}) {
     const listed = args.match(/^log --all -1 --format=%H -E -G\^\[-\*\]\[\[:space:\]\]\+#(\d+)\(\[\^0-9\]\|\$\) -- \/r\/docs\/specs\/\*\/tickets\.md$/)
     if (listed) return ran(r.otherBranchTickets?.includes(Number(listed[1])) ? 'abc\n' : '')
     if (args === `log -1 --format=%H %as -- ${SPEC}`) return ran(r.committedOn ? `last ${r.committedOn}\n` : '')
+    if (args === `log -1 --format=%H origin/HEAD -- ${SPEC}`) return ran(r.isOnDefault ? 'last\n' : '')
     if (args === `log -1 --format=%H -SReviewed: 2026-12-20 -- ${SPEC}`) return ran(r.isReviewCommit ? 'last\n' : 'older\n')
     return ran('', 1)
   })
@@ -129,6 +131,13 @@ const TABLE: [string, Repo, Record<string, unknown>, string[]][] = [
   ['small spec built without tickets: reviewed, open PR', { branch: 'feature/shop', committedOn: '2026-12-20', files: { [`${TOP}/CLAUDE.local.md`]: LOCAL, [SPEC]: REVIEWED }, pr: { number: 7, state: 'OPEN' } },
     { [`reviewed:${TOP}/.git`]: ['feature/shop'] },
     ['shop', ...DONE_TO_TICKETS, '✓ tickets', '✓ implement', '✓ review', '✓ PR #7 open']],
+  ['small spec being built without tickets: implement is current', { branch: 'feature/shop', committedOn: '2026-12-20', isOnDefault: true, files: { [`${TOP}/CLAUDE.local.md`]: LOCAL, [SPEC]: REVIEWED } }, {},
+    ['shop', ...DONE_TO_TICKETS, '✓ tickets', '▸ implement', '○ review', '○ PR', 'next: /implement shop']],
+  ['small spec on the default branch, not started: tickets is current', { branch: 'main', committedOn: '2026-12-20', isOnDefault: true, files: { [`${TOP}/CLAUDE.local.md`]: LOCAL, [SPEC]: REVIEWED } },
+    { [`slug:${TOP}/.git@main`]: 'shop' },
+    ['shop', ...DONE_TO_TICKETS, '▸ tickets', '○ implement', '○ review', '○ PR', 'next: /to-tickets shop or /implement shop']],
+  ['small spec with an open PR, not reviewed', { branch: 'feature/shop', committedOn: '2026-12-20', isOnDefault: true, files: { [`${TOP}/CLAUDE.local.md`]: LOCAL, [SPEC]: REVIEWED }, pr: { number: 7, state: 'OPEN' } }, {},
+    ['shop', ...DONE_TO_TICKETS, '✓ tickets', '✓ implement', '▸ review', '✓ PR #7 open', 'next: simple-review']],
   ['tickets merged into the spec branch by /implement-all count as done', { branch: 'feature/shop', committedOn: '2026-12-20',
     files: { ...SPLIT, [RUN_FILE]: run('merged', 'merged', 'building') }, issues: issues('OPEN', 'OPEN', 'OPEN') }, {},
     ['shop', ...DONE_TO_TICKETS, '✓ tickets 2/3', '▸ implement', '○ review', '○ PR', 'next: /implement-all shop']],
@@ -336,6 +345,39 @@ test('a review skill marks its branch reviewed once its sub-agent reports, and n
   expect(await bandTexts($)).toContain('○ review')
   await $.agent.report(report as never)
   expect(await bandTexts($)).toContain('✓ review')
+})
+
+test('/implement without tickets moves the band within one turn, with skill.prompt withheld from mods', async ($, on) => {
+  const state: Repo = { branch: 'main', committedOn: '2026-12-20', isOnDefault: true, files: { [`${TOP}/CLAUDE.local.md`]: LOCAL, [SPEC]: REVIEWED }, ghCalls: [] }
+  repo(on, state)
+  on('tool.call', () => ({ result: {} }) as never)
+  on('agent.report', (_, e) => ({ text: e.text }))
+  await $.session.start({ cwd: TOP, surface: 'terminal', isInteractive: true })
+  expect(await bandTexts($)).toEqual([])
+  const bash = (command: string) => $.tool.call({ tool: 'Bash', command } as never)
+
+  state.branch = 'feature/shop'
+  await bash('git fetch -q && git switch -c feature/shop')
+  expect(await bandTexts($)).toContain('▸ implement')
+  const asked = state.ghCalls!.length
+  await bash('git status -s')
+  await bash('git add -A && git commit -qm "Add shop"')
+  expect(state.ghCalls!.length).toBe(asked)
+
+  const report = { agentId: 'a1', subagentType: 'general-purpose', provider: { plugin: 'engine', tier: 'core' }, status: 'completed' } as const
+  await $.agent.report({ ...report, text: 'Which files changed: 2' } as never)
+  expect(await bandTexts($)).toContain('▸ implement')
+  await $.agent.report({ ...report, status: 'failed', text: '0 findings' } as never)
+  expect(await bandTexts($)).toContain('▸ implement')
+  await $.agent.report({ ...report, text: '## Spec\n1. Gap\n\n1 findings, worst: a gap' } as never)
+  const reviewed = await bandTexts($)
+  expect(reviewed).toContain('✓ implement')
+  expect(reviewed).toContain('✓ review')
+  expect(reviewed).toContain('▸ PR')
+
+  state.pr = { number: 7, state: 'OPEN' }
+  await bash('git push -q && gh pr create --title Shop --body x')
+  expect(await bandTexts($)).toContain('✓ PR #7 open')
 })
 
 const SEP = ' \\e[2m│\\e[22m '

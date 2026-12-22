@@ -70,10 +70,14 @@ export function runToasts(old: RunFile, next: RunFile): Toast[] {
   return runEvents(next).filter(t => !seen.has(t.key))
 }
 
+const lastLine = (report: string) => report.trim().split('\n').pop()?.trim() ?? ''
+
+export const isReviewReport = (report: string) => CLOSING.test(lastLine(report))
+
 // The done toast for a review sub-agent's report, when it ends with simple-review's closing line.
 export function reviewToasts(report: string, branch: string, agentId: string): Toast[] {
-  const line = report.trim().split('\n').pop()?.trim() ?? ''
-  return CLOSING.test(line) ? [{ key: `review:${branch}:${agentId}`, kind: 'done', text: `simple-review of ${branch}: ${line}` }] : []
+  const line = lastLine(report)
+  return isReviewReport(report) ? [{ key: `review:${branch}:${agentId}`, kind: 'done', text: `simple-review of ${branch}: ${line}` }] : []
 }
 
 const FAILED = new Set(['FAILURE', 'ERROR', 'TIMED_OUT', 'CANCELLED', 'ACTION_REQUIRED', 'STARTUP_FAILURE'])

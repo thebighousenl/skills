@@ -6,6 +6,10 @@ Drafts I am trying out. Linked, so I can use them. They move to `engineering/` o
 
 - **[implement-all](./implement-all/SKILL.md)**: `/implement-all <slug>` builds every ticket of a spec in order, each in a fresh sub-agent, merges each ticket PR into `feature/<slug>` once CI is green, and opens one PR into the default branch. User-invoked.
 
+## Documentation
+
+- **[user-guide](./user-guide/SKILL.md)**: `/user-guide <feature>` writes easy to read end-user documentation, one short page per task, checks it against the code and with a fresh reader, and refines it with me before saving. User-invoked.
+
 ## Debugging
 
 - **[diagnosing-bugs](./diagnosing-bugs/SKILL.md)**: Diagnosis loop for hard bugs and performance regressions: build a tight red-capable feedback loop first, then reproduce, hypothesise, instrument, fix with a regression test, and clean up. Standalone. Model-invoked.

@@ -41,6 +41,8 @@ Write the page to a temporary folder outside the repo, named after its task: `re
 
 <Only if something is needed. Otherwise leave this section out.>
 
+## Steps
+
 1. <One action.> <What you see now.>
 
 ## Something went wrong?
@@ -83,6 +85,6 @@ When all pages are good:
    ```
 
    If `git check-ignore -q CLAUDE.local.md` says the file is not ignored, append it to `.git/info/exclude`. Never edit the team's `.gitignore` for this.
-2. Never overwrite a page silently. If the folder holds a page on the same task that you did not start from, merge the two, show what changes, and ask again before you save.
+2. Never overwrite a page silently. If the folder holds a page on the same task that you did not start from, merge the two, repeat both checks of step 3 on the result, show what changes, and ask again before you save.
 3. Copy the pages into the folder. If it already has an index page, add the new pages to it. Do not create an index.
 4. Do not commit. Report the absolute paths, and anything still unconfirmed.

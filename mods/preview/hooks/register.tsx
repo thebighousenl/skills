@@ -9,6 +9,9 @@ const MAX = 90_000
 
 const page = atom({ plugin: 'preview', key: 'page' } as const, null as Page | null)
 
+// Markdown and pane titles refuse control characters; Markdown takes tab and newline.
+const clean = (s: string) => s.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, '')
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.tool.register({
@@ -28,7 +31,7 @@ export const register: Register = on => {
   })
 
   on('tool.run', { tool: 'mcp__preview__show' }, async ($, e) => {
-    const { path } = e as { path?: unknown }
+    const { path } = e
     if (typeof path !== 'string' || !path.startsWith('/')) return { deny: 'preview: path must be an absolute path.' }
     let text: string
     try {
@@ -37,10 +40,8 @@ export const register: Register = on => {
       return { deny: `preview: cannot read ${path}: ${error instanceof Error ? error.message : String(error)}` }
     }
     if (text.length > MAX) return { deny: `preview: ${path} is too long to show (${text.length} characters, at most ${MAX}).` }
-    // Markdown refuses control characters other than tab and newline.
-    const clean = text.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, '')
-    await update($, page, () => ({ path, text: clean }))
-    const opened = await $.ui.open({ id: PANE, title: path.split('/').at(-1)! })
+    await update($, page, () => ({ path, text: clean(text) }))
+    const opened = await $.ui.open({ id: PANE, title: clean(path.split('/').at(-1)!).replace(/[\t\n]/g, ' ') })
     return {
       result: opened.isPlaced
         ? `The pane shows ${path}.`

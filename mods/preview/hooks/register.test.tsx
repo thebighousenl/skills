@@ -52,6 +52,12 @@ test('shows a file, and a second call replaces it', async ($, on) => {
   expect(opened).toEqual(['a.md', 'b.md'])
 })
 
+test('takes control characters out of the pane title', async ($, on) => {
+  const opened = engine(on, { '/d/a\nb\u0007.md': '# A' })
+  await show($, '/d/a\nb\u0007.md')
+  expect(opened).toEqual(['a b.md'])
+})
+
 test('a bad file gives an error and leaves the pane as it was', async ($, on) => {
   const opened = engine(on, { '/d/a.md': '# A', '/d/long.md': 'x'.repeat(90_001) })
   await show($, '/d/a.md')

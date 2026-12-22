@@ -2,6 +2,9 @@
 export type Page = { path: string; text: string }
 
 declare module 'claude-code' {
+  interface McpToolInputs {
+    mcp__preview__show: { path: string }
+  }
   interface PluginState {
     preview: {
       page: Page | null

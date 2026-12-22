@@ -24,6 +24,7 @@ Mods change Claude Code's own interface. Each loads in every session.
 
 - [flow](./mods/flow/): the flow band above the prompt, the `/implement-all` pane (`/flow panel`), and the run and active modes after your own status line
 - [glossary](./mods/glossary/): a pane with the `GLOSSARY.md` terms used in the conversation and their definitions. `/glossary` opens or closes it
+- [preview](./mods/preview/): a pane that shows a Markdown file rendered. Claude opens it with the `show` tool
 
 How the repo works: [AGENTS.md](./AGENTS.md).
 

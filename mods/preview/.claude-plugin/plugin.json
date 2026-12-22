@@ -1,0 +1,6 @@
+{
+  "name": "preview",
+  "version": "0.1.0",
+  "description": "Shows a Markdown file rendered in a pane beside the chat",
+  "types": "./types/index.d.ts"
+}

@@ -1,0 +1,60 @@
+import { atom, read, update } from 'claude-code'
+import type { Register } from 'claude-code'
+
+import type { Page } from '../types'
+
+const PANE = 'preview'
+// One drawing holds 100000 characters in all.
+const MAX = 90_000
+
+const page = atom({ plugin: 'preview', key: 'page' } as const, null as Page | null)
+
+export const register: Register = on => {
+  on('session.start', async ($, e, next) => {
+    await $.tool.register({
+      name: 'show',
+      description:
+        'Shows a Markdown file rendered in a pane beside the chat, for the user to read. ' +
+        'Call it again to replace what the pane shows, also after the file changed. Says whether the pane is visible.',
+      inputSchema: {
+        type: 'object',
+        properties: { path: { type: 'string', description: 'Absolute path of the Markdown file' } },
+        required: ['path'],
+      },
+      isReadOnly: true,
+      searchHint: 'preview rendered markdown file pane',
+    })
+    return next(e)
+  })
+
+  on('tool.run', { tool: 'mcp__preview__show' }, async ($, e) => {
+    const { path } = e as { path?: unknown }
+    if (typeof path !== 'string' || !path.startsWith('/')) return { deny: 'preview: path must be an absolute path.' }
+    let text: string
+    try {
+      text = await $.fs.read(path)
+    } catch (error) {
+      return { deny: `preview: cannot read ${path}: ${error instanceof Error ? error.message : String(error)}` }
+    }
+    if (text.length > MAX) return { deny: `preview: ${path} is too long to show (${text.length} characters, at most ${MAX}).` }
+    // Markdown refuses control characters other than tab and newline.
+    const clean = text.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, '')
+    await update($, page, () => ({ path, text: clean }))
+    const opened = await $.ui.open({ id: PANE, title: path.split('/').at(-1)! })
+    return {
+      result: opened.isPlaced
+        ? `The pane shows ${path}.`
+        : `The pane is not visible (${opened.reason}). Give the user the path: ${path}`,
+    }
+  })
+
+  on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
+    const { Box, Markdown, Text } = $.ui.resolve(e)
+    const shown = await read($, page)
+    return (
+      <Box flexDirection="column">
+        {shown ? <Markdown text={shown.text} /> : <Text dimColor>Nothing to preview yet.</Text>}
+      </Box>
+    )
+  })
+}

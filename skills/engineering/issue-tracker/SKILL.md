@@ -11,7 +11,7 @@ description: "How to read and write this repo's tickets (Jira or GitHub Issues) 
 
 ## Rules for every tracker
 
-- **Draft first.** Before any write (create, edit, link, transition, comment), show the user exactly what you will write, and wait for a yes. One confirmation may cover a whole batch that you showed in full.
+- **Draft first.** Before any write (create, edit, link, transition, comment), show the user exactly what you will write, and wait for a yes. One confirmation may cover a whole batch that you showed in full. Exception: `/implement` assigns its ticket to the user without asking.
 - **Spec line.** Every ticket description starts with the spec path and a link to the file on the default branch:
   ```
   Spec: docs/specs/<slug>/spec.md

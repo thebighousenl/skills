@@ -21,6 +21,7 @@ Keep the run file as [RUN-FILE.md](./RUN-FILE.md) describes, and write it on eve
 - Show the user the plan:
   - the order, one line per ticket
   - the spec branch `feature/<slug>`
+  - that each ticket is assigned to the user when it starts, naming any that is now assigned to someone else
   - for Jira: every transition you will make (`in progress` when a ticket starts, `in review` when the final PR opens)
 - One yes covers the whole plan. Do not ask again per ticket.
 
@@ -37,6 +38,7 @@ Keep the run file as [RUN-FILE.md](./RUN-FILE.md) describes, and write it on eve
    > Implement ticket `<key>` of the spec at `<specs>/<slug>/spec.md`. Read `~/.claude/skills/implement/SKILL.md` and follow it, with these changes:
    > - The ticket is `<key>`. Skip choosing a ticket.
    > - Wherever it says "default branch", use `feature/<slug>`: branch from it, review against it, and open the PR into it.
+   > - Assigning the ticket to the user is already approved, also when someone else is assigned.
    > - Jira transitions are already approved: move the ticket to `in progress` without asking, and do not move it to `in review`.
    > - If the spec is wrong, silent or contradicts itself on something that matters, stop before you write code for it. Do not pick a reading and carry on. Return `QUESTION:`, the question, two or three options, and the one you recommend, with why.
    > - Otherwise return: the PR number and link, what changed, how it was tested, anything left open, and every `simple-review` finding as `<axis>: <text>`, axis `standards`, `spec` or `correctness`, then the worst one.

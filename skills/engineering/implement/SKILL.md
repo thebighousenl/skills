@@ -10,7 +10,7 @@ Input: a ticket key (`ABC-123`, `#42`), a spec slug (`checkout-v2`), or a task i
 
 Call the Skill tool with "issue-tracker" before the first tracker call, and follow it.
 
-Without a ticket there is no key: commit messages carry no key, and there is no tracker call or transition.
+Without a ticket there is no key: commit messages carry no key, and there is no tracker call, assignment or transition.
 
 ## 1. Pick the work
 
@@ -23,7 +23,8 @@ If the ticket still has open blockers, say which, and ask before you go on.
 
 ## 2. Start
 
-- Jira: propose moving the ticket to `in progress`, and do it after a yes. GitHub: skip this, the open PR shows the state.
+- With a ticket: assign it to the user as the issue-tracker skill says, without asking. If someone else is already assigned, ask first.
+- Jira: propose moving the ticket to `in progress`, and do it after a yes. GitHub: skip this, the assignee and the open PR show the state.
 - Update the default branch and create the branch from it: for a ticket, named as the issue-tracker skill says; for a spec without tickets, `feature/<slug>`; for a task, `task/<short-slug>`.
 - If `<specs>/<slug>/tickets.md` is uncommitted, commit it first on the ticket branch.
 

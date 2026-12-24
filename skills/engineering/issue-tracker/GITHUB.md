@@ -12,12 +12,13 @@ Use the `gh` CLI from inside the repo. Before the first write of a session, chec
 | Create a sub-issue | `gh issue create --parent <n> ...`. A gh without `--parent`: `gh api repos/{owner}/{repo}/issues/<n>/sub_issues -F sub_issue_id=<id>`, with `<id>` from `gh api repos/{owner}/{repo}/issues/<m> --jq .id` |
 | List sub-issues | `gh api repos/{owner}/{repo}/issues/<n>/sub_issues --jq '.[] | {number,title,state,assignees: [.assignees[].login]}'` |
 | Edit the body | Read it with `gh issue view <n> --json body`, then `gh issue edit <n> --body-file -` |
+| Assign to the user | `gh issue edit <n> --add-assignee @me` |
 | Link "blocked by" | `gh issue create --blocked-by <n>` or `gh issue edit <n> --add-blocked-by <m>` (gh 2.94+). Older gh: put `Blocked by: #<m>` at the top of the body. |
 | Open blockers | `gh api repos/{owner}/{repo}/issues/<n> --jq .issue_dependencies_summary.blocked_by` (0 means ready) |
 | Comment | `gh issue comment <n> --body-file -` |
 | Close | Comment first, then `gh issue close <n>` |
 
-GitHub has no workflow states. "In progress" is an assignee (`gh issue edit <n> --add-assignee @me`), "in review" is an open PR that says `Closes #<n>`, and "done" is closed.
+GitHub has no workflow states. "In progress" is an assignee, "in review" is an open PR that says `Closes #<n>`, and "done" is closed.
 
 ## Pull requests
 

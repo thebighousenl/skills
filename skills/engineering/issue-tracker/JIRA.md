@@ -10,6 +10,7 @@ Use the Atlassian MCP server. Pass the `Cloud ID` from `CLAUDE.local.md` as `clo
 | Create a sub-task | `createJiraIssue` with the issue type from `Sub-task type:` in config (default `Sub-task`) and the parent ticket's key in the parent field. A sub-task takes no epic: it follows its parent. |
 | List sub-tasks | `searchJiraIssuesUsingJql` with `parent = <key>` |
 | Edit a ticket | `editJiraIssue` |
+| Assign to the user | `editJiraIssue` with the assignee set to the `accountId` from `atlassianUserInfo` |
 | Move a ticket | `transitionJiraIssue`. Map the role to the state name in config (`ready`, `in progress`, `in review`, `done`). |
 | Comment | `addOrEditJiraIssueComment` |
 | Link "is blocked by" | Use `discover` to find the issue-link operation, then run it with `executeWrite`. Use the link type from config, default `Blocks`: the blocker is the outward issue, the blocked ticket is the inward issue. |

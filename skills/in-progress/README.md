@@ -16,4 +16,4 @@ Drafts I am trying out. Linked, so I can use them. They move to `engineering/` o
 
 ## Security
 
-- **[opencve](./opencve/SKILL.md)**: `/opencve` makes a PDF report of the CVEs in my OpenCVE instance that affect the versions in this codebase. It changes nothing in OpenCVE or the code, and keeps the report out of Git. User-invoked.
+- **[opencve](./opencve/SKILL.md)**: `/opencve <template>` makes a PDF report, in the style `thebighouse`, `trimm` or `blank`, of the CVEs in my OpenCVE instance that affect the versions in this codebase. It changes nothing in OpenCVE or the code, and keeps the report out of Git. User-invoked.

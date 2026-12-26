@@ -1,0 +1,12 @@
+@page {
+  size: A4; margin: 22mm 17mm 20mm; background: #fff; font: 500 7.5pt 'Helvetica Neue', Arial, sans-serif; color: #555;
+  @top-left { letter-spacing: .06em }
+  @bottom-right { content: counter(page) " / " counter(pages) }
+}
+:root {
+  --ink: #1a1a1a; --muted: #555; --line: #d4d4d4; --number: #1a1a1a; --accent: #888;
+  --critical: #000; --high: #777; --fixed: #1a1a1a; --mark: #e4e4e4;
+  --display: 'Helvetica Neue', Arial, sans-serif; --display-weight: 600; --body: 'Helvetica Neue', Arial, sans-serif; --mono: 'Helvetica Neue', Arial, sans-serif;
+}
+.cover { padding-top: 62mm }
+dd, ul { font-variant-numeric: tabular-nums }

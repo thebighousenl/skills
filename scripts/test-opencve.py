@@ -9,7 +9,7 @@ import tempfile
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent / "skills/in-progress/opencve"))
 from opencve import compare, judge, version_key
-from report import build, css_string, destination
+from report import TEMPLATES, build, css_string, destination, names
 
 for low, high in [("1.9", "1.10"), ("1.0-rc1", "1.0"), ("1.0-beta2", "1.0-rc1"), ("1.0.2", "1.0.2k"), ("9.6", "9.6p1"), ("2.0.0-rc.1", "2.0.1")]:
     assert compare(low, high) < 0 < compare(high, low), (low, high)
@@ -55,7 +55,7 @@ item = {"name": "<b>x", "installed": "1", "fixed_in": None, "where": "a:1", "ris
 found = {"project": "P", "not_checked": [], "summary": ["<script>"], "products": [
     {**item, "cves": ["CVE-2026-1111", "CVE-2026-2222"]},
     {**item, "cves": ["CVE-2026-2222", {"id": "GHSA-aaaa-bbbb-cccc", "score": None}]}]}
-page = build(found, day, "https://cve.example", "me", {"CVE-2026-1111": 5.0, "CVE-2026-2222": 9.8}.get)
+page = build(found, day, "https://cve.example", "me", find_score={"CVE-2026-1111": 5.0, "CVE-2026-2222": 9.8}.get)
 assert "3 CVEs</span> found. <span class=hl>1 critical" in page and "5 January 2026" in page
 assert "<script>" not in page and "&lt;b&gt;x" in page and "no full fix yet" in page
 assert page.index("CVE-2026-2222") < page.index("CVE-2026-1111")
@@ -63,11 +63,21 @@ assert 'href="https://cve.example/cve/CVE-2026-1111"' in page and "github.com/ad
 assert "No CVEs</span> found.</p>" in build({**found, "products": []}, day, "https://cve.example", "me")
 assert css_string('a"} </style>') == '"a\\22 \\7d  \\3c \\2f style\\3e "'
 try:
-    build({**found, "products": [{**item, "cves": ["CVE-x"]}]}, day, "", "", {}.get)
+    build({**found, "products": [{**item, "cves": ["CVE-x"]}]}, day, "", "", find_score={}.get)
 except SystemExit:
     pass
 else:
     raise AssertionError("a bad CVE number must stop the report")
+
+# Templates: only thebighouse uses my own instance and footer, and paid fonts stay out of this repo
+assert names() == ["blank", "thebighouse", "trimm"]
+for name in names():
+    page = build(found, day, "https://cve.example", "my footer", name, find_score=lambda _: 5.0)
+    own = name == "thebighouse"
+    assert ("https://cve.example/cve/CVE-2026-1111" in page) == ("my footer" in page) == own, name
+    assert ("https://app.opencve.io/cve/CVE-2026-1111" in page) == (not own), name
+    assert ("<img" in page) == (name != "blank"), name
+assert not list(TEMPLATES.rglob("*otham*"))
 
 # The report never shows up in Git, and never overwrites an earlier one
 with tempfile.TemporaryDirectory() as folder:

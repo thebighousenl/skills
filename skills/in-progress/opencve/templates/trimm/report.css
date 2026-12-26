@@ -1,0 +1,35 @@
+/* Gotham is a paid font: the files stay in ~/.config/opencve/fonts, never in this repo. Figtree replaces it. */
+@font-face { font-family: G; src: url(Gotham-Light.woff2); font-weight: 300 }
+@font-face { font-family: G; src: url(Gotham-Book.woff2); font-weight: 400 }
+@font-face { font-family: G; src: url(Gotham-Medium.woff2); font-weight: 500 }
+@font-face { font-family: G; src: url(Gotham-Bold.woff2); font-weight: 700 }
+@font-face { font-family: FT; src: url(../thebighouse/Figtree.ttf); font-weight: 300 900 }
+@page {
+  size: A4; margin: 22mm 17mm 20mm; background: #fff; font: 500 7pt G, FT; color: #6e6f71;
+  @top-left { letter-spacing: .06em }
+  @top-right { content: url(mark.svg) }
+  @bottom-right { content: counter(page) " / " counter(pages) }
+}
+@page cover {
+  margin: 0; background: #05282e;
+  @top-left { content: none } @top-right { content: none } @bottom-left { content: none } @bottom-right { content: none }
+}
+:root {
+  --ink: #231f20; --muted: #6e6f71; --line: #e2dcd6; --number: #f37123; --accent: #f37123;
+  --critical: #b90225; --fixed: #0e808a; --mark: none;
+  --display: G, FT; --display-weight: 300; --body: G, FT; --mono: G, FT;
+}
+h2 { text-transform: uppercase; font-size: 23pt; padding-left: 17mm; text-indent: -17mm }
+h3 { font-weight: 500; font-size: 16pt } .no { font-size: 15pt; font-weight: 500 }
+dt, h4, th { color: #0e808a; font-weight: 700; font-size: 6.8pt }
+article, .summary { border-top-color: #0e808a } th { border-bottom-color: #0e808a }
+.summary p { margin-left: 17mm }
+.cover { page: cover; width: 210mm; height: 297mm; padding: 0; color: #fff; background: url(bg.jpeg) center / cover; overflow: hidden }
+.cover::before { content: ""; position: absolute; left: 0; top: 0; width: 72.1mm; height: 20mm; background: url(logo.svg) left top / contain no-repeat }
+.title { position: absolute; z-index: 1; left: 17mm; top: 72mm; width: 158mm; padding: 17mm 14mm 17mm 16mm; background: #0b6a73; clip-path: polygon(10mm 0, 10mm 10mm, 0 10mm, 0 100%, 100% 100%, 100% 0) }
+.cover h1 { font-size: calc(var(--size) * .606); letter-spacing: 0; line-height: 1.08; text-transform: uppercase; padding-left: 15mm; text-indent: -15mm }
+.lede { margin: 8mm 0 0 15mm; font-size: 13.5pt; line-height: 1.75 }
+.hl { background: none; font-weight: 700; padding: 0; margin: 0; text-decoration: underline; text-decoration-color: #f37123; text-decoration-thickness: 1.6pt; text-underline-offset: 3.5pt }
+.cover img { right: -98mm; bottom: 42mm; height: 172mm }
+.nums { left: 17mm; right: 17mm; bottom: 15mm; border-top-color: rgba(255,255,255,.45) } .nums b { font-weight: 300 }
+.cover .label { color: #fff } .cover .critical { background: #ff5676 } .cover .low, .cover .unscored { border-color: #fff }

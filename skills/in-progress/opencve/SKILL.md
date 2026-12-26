@@ -1,12 +1,16 @@
 ---
 name: opencve
 description: "PDF report of the CVEs in my OpenCVE instance that affect the versions in this codebase."
+argument-hint: "<thebighouse|trimm|blank>, or <product> [version]"
 disable-model-invocation: true
 ---
 
 # OpenCVE
 
-Input: nothing for the whole codebase, or one product, optionally with a version (`/opencve nginx 1.30.6`), for example before you add it.
+Input, one of:
+
+- A template: `thebighouse`, `trimm` or `blank`. Scans the whole codebase and makes a PDF in that style. The template is required: without one, ask which, and do not scan before the user answers. Never pick one yourself.
+- One product, optionally with a version (`/opencve nginx 1.30.6`), for example before you add it. Answers in the chat, so it needs no template.
 
 Report only. Change nothing in the code, and nothing in OpenCVE. The only new file in the repo is the report, which stays out of Git.
 
@@ -49,7 +53,7 @@ Where a lockfile exists, run the package manager's own audit, such as `npm audit
 
 For one product, skip this step and answer in the chat.
 
-Write the findings as JSON to a temporary folder outside the repo. Run `~/.claude/skills/opencve/report.py` without arguments for the format. Then run it with the file and the repo root. It saves `docs/cve-reports/<date>.pdf`, keeps that folder out of Git through `.git/info/exclude`, and prints the path.
+Write the findings as JSON to a temporary folder outside the repo. Run `~/.claude/skills/opencve/report.py` without arguments for the format. Then run it with the template, the file and the repo root. It saves `docs/cve-reports/<date>.pdf`, keeps that folder out of Git through `.git/info/exclude`, and prints the path.
 
 - `products`: only CVEs that apply, the most urgent product first. Include vulnerable libraries from step 4: use the CVE number, or `{"id": "GHSA-...", "score": ...}` when OpenCVE does not have it.
 - `risk`: one sentence on why it matters here. `recommendation`: what to do, in one or two sentences.

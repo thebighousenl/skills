@@ -11,7 +11,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent / "skills/in-progress/opencve"))
 from libraries import EXCEPTIONS, comparable, names_of
 from opencve import compare, judge, version_key, withdrawn
-from report import TEMPLATES, build, changes, css_string, destination, forgotten, latest, names
+from report import TEMPLATES, build, changes, css_string, destination, differences, forgotten, latest, names
 
 for low, high in [("1.9", "1.10"), ("1.0-rc1", "1.0"), ("1.0-beta2", "1.0-rc1"), ("1.0.2", "1.0.2k"), ("9.6", "9.6p1"), ("2.0.0-rc.1", "2.0.1")]:
     assert compare(low, high) < 0 < compare(high, low), (low, high)
@@ -51,7 +51,7 @@ assert verdict("2.1", config("acme:app:-:*")) == "unknown"
 assert verdict("2.1", config(versionEndExcluding="r2024-winter")) == "unknown"
 assert judge("1.0", ["node/node.js"], config(r"node:node\.js:*:*"))[0] == "affected"
 
-for text in ("This CVE ID has been rejected or withdrawn by its CVE Numbering Authority.", "Rejected reason: duplicate", "** REJECT ** Do not use"):
+for text in ("This CVE ID has been rejected or withdrawn by its CVE Numbering Authority.", "Rejected reason: duplicate", "** REJECT ** Do not use", "This Record was REJECTED after determining it is not in compliance"):
     assert withdrawn({"description": text}), text
 assert not withdrawn({"description": "The server accepts requests that must be rejected"}) and not withdrawn({"description": None})
 
@@ -110,6 +110,16 @@ with tempfile.TemporaryDirectory() as folder:
     assert forgotten({**judged, "products": []}, folder, found) == ["CVE-2026-1111", "CVE-2026-2222", "GHSA-aaaa-bbbb-cccc"]
     before = {**found, "date": "1 January 2026", "products": [{**item, "name": "old", "used": ["CVE-2026-3333", "CVE-2026-1111"]}]}
     assert changes(judged, before) == [("Added", "<b>x", ["CVE-2026-2222", "GHSA-aaaa-bbbb-cccc"]), ("Removed", "another product", ["CVE-2026-3333"])]
+    # The same CVE in one more product is a change, another name or version for the same product is not
+    one = {**found, "date": "1 January 2026", "products": [{**item, "name": "editor", "installed": "47", "used": ["CVE-2026-1111"]}]}
+    renamed = {**item, "name": "editor (own build)", "installed": "47", "used": ["CVE-2026-1111"]}
+    two = {**one, "products": [renamed, {**item, "name": "editor (in JAR)", "installed": "48", "unclear": ["CVE-2026-1111"], "used": []}]}
+    assert changes({**one, "products": [renamed]}, one) == []
+    assert changes(two, one) == [("Also found in", "editor (in JAR)", ["CVE-2026-1111"])]
+    assert changes(one, two) == [("No longer in", "editor (in JAR)", ["CVE-2026-1111"])]
+    assert differences(two, one) == ["compared with the report of 1 January 2026: 1 CVEs judged the same, 0 differently"]
+    assert differences(judged, before)[1:] == [
+        "  absent -> not_used (1): GHSA-aaaa-bbbb-cccc", "  absent -> used (1): CVE-2026-2222", "  used -> excluded (1): CVE-2026-3333"]
     page = build(judged, day, "https://cve.example", "me", previous=before, find_score=lambda _: 5.0)
     assert "Changes since 1 January 2026" in page and "Removed (1)" in page and "Changes since" not in build(judged, day, "", "", find_score=lambda _: 5.0)
 

@@ -1,7 +1,7 @@
 ---
 name: opencve
 description: "PDF report of the CVEs in my OpenCVE instance that affect the versions in this codebase."
-argument-hint: "<thebighouse|trimm|blank>, or <product> [version]"
+argument-hint: "<thebighouse|trimm|blank> [clean], or <product> [version]"
 disable-model-invocation: true
 ---
 
@@ -10,6 +10,7 @@ disable-model-invocation: true
 Input, one of:
 
 - A template: `thebighouse`, `trimm` or `blank`. Scans the whole codebase and makes a PDF in that style. The template is required: without one, ask which, and do not scan before the user answers. Never pick one yourself.
+- A template and `clean` (`/opencve trimm clean`): the same, but judged from scratch. See "The previous report".
 - One product, optionally with a version (`/opencve nginx 1.30.6`), for example before you add it. Answers in the chat, so it needs no template.
 
 Report only. Change nothing in the code, and nothing in OpenCVE. The only new file in the repo is the report, which stays out of Git.
@@ -63,6 +64,13 @@ One rule, for every product and library: **the installed version is affected, so
 
 Only these are reasons for `excluded`: the CVE is about another product, the description or advisory puts the installed version outside the range, the vendor's own build has the fix (check the file itself), or the version was upgraded since the previous report. "Not used" is never a reason to exclude.
 
+## The previous report
+
+`docs/cve-reports/` can have the findings of earlier reports, as `.json`.
+
+- **Normal scan**: you may keep a judgement when the installed version and the code it rests on are unchanged. Always judge again: everything in `used`, critical CVEs, and CVEs known to be exploited.
+- **Clean scan**: do not open, list or search that folder before the PDF is saved, and use nothing you know from an earlier report. Judge every CVE from the code. Run `report.py --clean`: the PDF gets no "Changes since", and the script then prints which CVEs the previous report judged differently. Check the cause of each difference in the code. When the new report is wrong, correct the findings and make the PDF again. Never change a judgement only to match the old one.
+
 ## 5. Make the PDF
 
 For one product, skip this step and answer in the chat.
@@ -86,7 +94,7 @@ Never leave out a finding to keep the report short. Scores come from OpenCVE thr
 1. How many CVEs apply, how many are used here, and the most urgent one.
 2. The path of the PDF. Open it with `open`.
 3. What was not checked.
-4. What changed since the previous report, and why.
+4. What changed since the previous report, and why. Normal scan: how many judgements you kept. Clean scan: the differences that the script printed, and which report was right.
 5. **Excluded**: CVE and reason, grouped by reason. This is not in the PDF.
 
 For one product, give the CVEs that apply as a table: CVE, CVSS, KEV if known to be exploited, why it applies, and the version that fixes it.

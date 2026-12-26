@@ -26,7 +26,7 @@ CACHE = pathlib.Path.home() / ".cache/opencve"
 WORKERS = 4  # a self-hosted instance is often one small pod
 SEP = "$PRODUCT$"
 PRE = {"dev", "alpha", "a", "beta", "b", "milestone", "m", "pre", "preview", "rc"}
-WITHDRAWN = re.compile(r"\s*(\*\* ?REJECT|Rejected reason|This CVE( ID| Record)? (has been|was|is) (rejected|withdrawn))", re.I)
+WITHDRAWN = re.compile(r"\s*(\*\* ?REJECT|Rejected reason|This (CVE )?((ID|Record|candidate) )?(has been|was|is) (rejected|withdrawn))", re.I)
 POST = {"p", "sp", "patch", "update", "u"}
 
 

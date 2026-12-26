@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Make the PDF report of /opencve.
 
-  report.py <template> <findings.json> <scan folder> [repo]
+  report.py [--clean] <template> <findings.json> <scan folder> [repo]
       saves docs/cve-reports/<date>.pdf in the repo, with its findings as .json next to it, and keeps both out of Git
   report.py templates                            lists the templates
 
@@ -9,6 +9,7 @@ A template is a folder in templates/ with a report.css and optionally a cover.pn
 "footer" (default: ~/.config/opencve/footer) and "links", the site that CVEs link to (default: your instance).
 
 Stops when a CVE from the scan folder or from the previous report is nowhere in the findings.
+--clean leaves the previous report out of the check and the PDF, and prints the differences with it afterwards.
 
 findings.json (lists may be empty, "fixed_in" may be null, a CVE goes in one list per product):
   {"project": "name",
@@ -77,6 +78,44 @@ def forgotten(findings, folder, previous):
     return sorted(decide - placed(findings).keys())
 
 
+def verdicts(findings):
+    """The list that each CVE is in: {number: "used"}. With more than one, the most serious."""
+    lists = {cve_id: kind for cve_id, (kind, _) in placed(findings).items()}
+    for use in reversed(USE):
+        lists.update({number(entry): use for product in findings["products"] for entry in product[use]})
+    return lists
+
+
+def differences(findings, previous):
+    """Lines that say which CVEs are judged differently than in the previous report."""
+    now, before = verdicts(findings), verdicts(previous)
+    rows = collections.defaultdict(list)
+    for cve_id in sorted(now.keys() | before.keys()):
+        old, new = before.get(cve_id, "absent"), now.get(cve_id, "absent")
+        if old != new:
+            rows[old, new].append(cve_id)
+    same = sum(before.get(cve_id) == kind for cve_id, kind in now.items())
+    return [f"compared with the report of {previous['date']}: {same} CVEs judged the same, {sum(map(len, rows.values()))} differently",
+            *(f"  {old} -> {new} ({len(cves)}): {' '.join(cves)}" for (old, new), cves in sorted(rows.items()))]
+
+
+def homes(findings):
+    """The products that have each CVE: {number: [(name, installed version)]}."""
+    products = collections.defaultdict(list)
+    for product in findings["products"]:
+        for cve_id in {number(entry) for use in USE for entry in product[use]}:
+            products[cve_id].append((product["name"], product["installed"]))
+    return products
+
+
+def extra(products, others):
+    """Names in products that others lacks. A product that only got another name or version is not extra."""
+    if len(products) <= len(others):
+        return []
+    known = {text for product in others for text in product}
+    return [name for name, installed in products if name not in known and installed not in known]
+
+
 def changes(findings, previous):
     """Rows for the PDF: what the previous report did not have, and what is gone, with the reason."""
     now, before = placed(findings), placed(previous)
@@ -87,6 +126,12 @@ def changes(findings, previous):
             rows["Added", reason].append(cve_id)
         if kind != "found" and old == "found":
             rows["Removed", reason].append(cve_id)
+    here, there = homes(findings), homes(previous)
+    for cve_id in sorted(here.keys() & there.keys()):
+        for name in extra(here[cve_id], there[cve_id]):
+            rows["Also found in", name].append(cve_id)
+        for name in extra(there[cve_id], here[cve_id]):
+            rows["No longer in", name].append(cve_id)
     return [(*key, cves) for key, cves in sorted(rows.items())]
 
 
@@ -244,9 +289,12 @@ def latest(folder):
 def main():
     if sys.argv[1:] == ["templates"]:
         return print(*names(), sep="\n")
-    if len(sys.argv) not in (4, 5):
+    args = sys.argv[1:]
+    clean = args[:1] == ["--clean"]
+    args = args[clean:]
+    if len(args) not in (3, 4):
         sys.exit(__doc__)
-    template, source_file, scans = sys.argv[1:4]
+    template, source_file, scans = args[:3]
     if template not in names():
         sys.exit(f"error: no template {template!r}. Choose one of: {', '.join(names())}")
     if not URL_FILE.exists():
@@ -256,8 +304,9 @@ def main():
     date = datetime.date.today()
     if not any(pathlib.Path(scans).glob("*.json")):
         sys.exit(f"error: no scans in {scans}. Run opencve.py scan with --save, and libraries.py")
-    file = destination(sys.argv[4] if len(sys.argv) == 5 else ".", date)
-    previous = latest(file.parent)
+    file = destination(args[3] if len(args) == 4 else ".", date)
+    earlier = latest(file.parent)
+    previous = None if clean else earlier
     try:
         missing = forgotten(findings, scans, previous)
         if missing:
@@ -280,6 +329,8 @@ def main():
     findings["date"] = f"{date.day} {date:%B %Y}"
     file.with_suffix(".json").write_text(json.dumps(findings, indent=1))
     print(file)
+    if clean and earlier:
+        print(*differences(findings, earlier), sep="\n")
 
 
 if __name__ == "__main__":

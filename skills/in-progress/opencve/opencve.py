@@ -2,7 +2,9 @@
 """Read-only client for the CVE catalog of an OpenCVE instance (API v2, OpenCVE 3.1.0 or later).
 
   opencve.py names <term>...
-  opencve.py scan <version> <vendor/product>...    version "?" when the codebase does not give one
+  opencve.py scan [--save <folder>] <version> <vendor/product>...    version "?" when the codebase does not give one
+
+--save keeps the CVEs that need a decision, so report.py can check that none is forgotten.
 """
 import collections
 import itertools
@@ -12,6 +14,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -23,6 +26,7 @@ CACHE = pathlib.Path.home() / ".cache/opencve"
 WORKERS = 4  # a self-hosted instance is often one small pod
 SEP = "$PRODUCT$"
 PRE = {"dev", "alpha", "a", "beta", "b", "milestone", "m", "pre", "preview", "rc"}
+WITHDRAWN = re.compile(r"\s*(\*\* ?REJECT|Rejected reason|This CVE( ID| Record)? (has been|was|is) (rejected|withdrawn))", re.I)
 POST = {"p", "sp", "patch", "update", "u"}
 
 
@@ -99,6 +103,17 @@ def judge(version, names, configurations):
     return "not affected", []
 
 
+def write(file, data):
+    file.parent.mkdir(parents=True, exist_ok=True)
+    temporary = file.with_suffix(f".{os.getpid()}.{threading.get_ident()}.tmp")
+    temporary.write_text(json.dumps(data))
+    temporary.replace(file)
+
+
+def withdrawn(cve):
+    return bool(WITHDRAWN.match(cve.get("description") or ""))
+
+
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args):
         return None  # never send the token to another host
@@ -118,15 +133,19 @@ class Client:
             sys.exit("error: no token in the Keychain under the service name opencve-token")
         self.token = found.stdout.strip()
         self.opener = urllib.request.build_opener(NoRedirect)
+        self.slots = threading.Semaphore(WORKERS)
 
-    def get(self, path, **params):
+    def get(self, path, optional=False, **params):
+        """JSON of an API call. With optional, None when OpenCVE does not have it."""
         url = f"{self.base}/api/v2/{path}?{urllib.parse.urlencode(params)}"
         headers = {"Authorization": f"Bearer {self.token}", "User-Agent": "opencve-skill"}
         for attempt in range(3):
             try:
-                with self.opener.open(urllib.request.Request(url, headers=headers), timeout=30) as response:
+                with self.slots, self.opener.open(urllib.request.Request(url, headers=headers), timeout=30) as response:
                     return json.load(response)
             except urllib.error.HTTPError as error:
+                if error.code == 404 and optional:
+                    return None
                 if error.code < 500 and error.code != 429 or attempt == 2:
                     sys.exit(f"error: HTTP {error.code} for {path}: {error.read()[:300].decode(errors='replace')}")
             except (urllib.error.URLError, TimeoutError) as error:
@@ -150,12 +169,19 @@ class Client:
                 return cached
         except (OSError, ValueError, KeyError):
             pass
-        cve = self.get(f"cves/{listed['cve_id']}", include="nvd_cpe_configurations")
-        CACHE.mkdir(parents=True, exist_ok=True)
-        temporary = file.with_suffix(f".{os.getpid()}.tmp")
-        temporary.write_text(json.dumps(cve))
-        temporary.replace(file)
+        return self.store(self.get(f"cves/{listed['cve_id']}", include="nvd_cpe_configurations"))
+
+    def store(self, cve):
+        write(CACHE / f"{cve['cve_id']}.json", cve)
         return cve
+
+    def known(self, cve_id):
+        """CVE by number, at most a week old, or None when OpenCVE does not have it."""
+        file = CACHE / f"{cve_id}.json"
+        if file.exists() and time.time() - file.stat().st_mtime < 7 * 86400:
+            return json.loads(file.read_text())
+        cve = self.get(f"cves/{cve_id}", optional=True, include="nvd_cpe_configurations")
+        return cve and self.store(cve)
 
 
 def names(client, pool, terms):
@@ -183,12 +209,8 @@ def score(cve):
     return None
 
 
-def scan(client, pool, version, wanted):
-    if version != "?":
-        try:
-            version_key(version)
-        except ValueError as error:
-            sys.exit(f"error: {error}. Pass only the version number, or ?")
+def find(client, pool, wanted):
+    """Details of every CVE that OpenCVE lists for these vendor/product names, without withdrawn ones."""
     listed = {}
     for name in wanted:
         vendor, _, product = name.partition("/")
@@ -199,24 +221,49 @@ def scan(client, pool, version, wanted):
             print(f"warning: OpenCVE has no CVEs for {name}; check the name", file=sys.stderr)
         listed.update({c["cve_id"]: c for c in results})
     keys = {name.replace("/", SEP, 1) for name in wanted}
+    # A product search also matches longer names.
+    return [cve for cve in pool.map(client.detail, listed.values()) if keys & set(cve["vendors"]) and not withdrawn(cve)]
+
+
+def group(version, wanted, cves):
     groups = {"affected": [], "unknown": [], "not affected": []}
-    for cve in pool.map(client.detail, listed.values()):
-        if keys & set(cve["vendors"]):  # product search also matches longer names
-            verdict, why = judge(version, wanted, cve.get("nvd_cpe_configurations"))
-            groups[verdict].append((cve, why))
-    print(f"{' '.join(wanted)} {version}: " + ", ".join(f"{len(v)} {k}" for k, v in groups.items()))
+    for cve in cves:
+        verdict, why = judge(version, wanted, cve.get("nvd_cpe_configurations"))
+        groups[verdict].append((cve, why))
+    return groups
+
+
+def lines(groups):
     for verdict in ("affected", "unknown"):
         for cve, why in sorted(groups[verdict], key=lambda g: -(score(g[0]) or 0)):
             kev = " KEV" if (((cve["metrics"] or {}).get("kev") or {}).get("data") or {}).get("dateAdded") else ""
             text = " ".join((cve["description"] or cve["title"] or "").split())
-            print(f"{verdict} {cve['cve_id']} cvss={score(cve) or '-'}{kev} [{'; '.join(why[:4])}] {text[:400]}")
+            yield f"{verdict} {cve['cve_id']} cvss={score(cve) or '-'}{kev} [{'; '.join(why[:4])}] {text[:400]}"
+
+
+def scan(client, pool, version, wanted, folder=None):
+    if version != "?":
+        try:
+            version_key(version)
+        except ValueError as error:
+            sys.exit(f"error: {error}. Pass only the version number, or ?")
+    groups = group(version, wanted, find(client, pool, wanted))
+    title = f"{' '.join(wanted)} {version}"
+    print(f"{title}: " + ", ".join(f"{len(v)} {k}" for k, v in groups.items()))
+    print(*lines(groups), sep="\n")
+    if folder:
+        # Without a version there is nothing to decide per CVE.
+        decide = [] if version == "?" else [cve["cve_id"] for k in ("affected", "unknown") for cve, _ in groups[k]]
+        write(pathlib.Path(folder, re.sub(r"[^\w.-]+", "_", title) + ".json"), {"scan": title, "decide": decide})
 
 
 def main():
     args = sys.argv[1:]
     if len(args) >= 2 and args[0] == "names":
         run = lambda pool: names(Client(), pool, args[1:])
-    elif len(args) >= 3 and args[0] == "scan":
+    elif len(args) >= 5 and args[:2] == ["scan", "--save"]:
+        run = lambda pool: scan(Client(), pool, args[3], args[4:], args[2])
+    elif len(args) >= 3 and args[0] == "scan" and args[1] != "--save":
         run = lambda pool: scan(Client(), pool, args[1], args[2:])
     else:
         sys.exit(__doc__)

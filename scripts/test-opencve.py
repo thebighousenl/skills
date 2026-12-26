@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Tests the version logic and the report of the opencve skill. No network, no browser."""
 import datetime
+import json
 import pathlib
 import subprocess
 import sys
@@ -8,8 +9,9 @@ import tempfile
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent / "skills/in-progress/opencve"))
-from opencve import compare, judge, version_key
-from report import TEMPLATES, build, css_string, destination, names
+from libraries import EXCEPTIONS, comparable, names_of
+from opencve import compare, judge, version_key, withdrawn
+from report import TEMPLATES, build, changes, css_string, destination, forgotten, latest, names
 
 for low, high in [("1.9", "1.10"), ("1.0-rc1", "1.0"), ("1.0-beta2", "1.0-rc1"), ("1.0.2", "1.0.2k"), ("9.6", "9.6p1"), ("2.0.0-rc.1", "2.0.1")]:
     assert compare(low, high) < 0 < compare(high, low), (low, high)
@@ -49,21 +51,40 @@ assert verdict("2.1", config("acme:app:-:*")) == "unknown"
 assert verdict("2.1", config(versionEndExcluding="r2024-winter")) == "unknown"
 assert judge("1.0", ["node/node.js"], config(r"node:node\.js:*:*"))[0] == "affected"
 
+for text in ("This CVE ID has been rejected or withdrawn by its CVE Numbering Authority.", "Rejected reason: duplicate", "** REJECT ** Do not use"):
+    assert withdrawn({"description": text}), text
+assert not withdrawn({"description": "The server accepts requests that must be rejected"}) and not withdrawn({"description": None})
+
+# Libraries: the same package always gets the same OpenCVE names
+products = {"apache": ["commons_lang", "commons_io", "tika", "http_server"], "java-json-tools": ["json-patch", "jackson-coreutils"]}
+for package, expected in {
+    "org.apache.commons:commons-lang3": ("apache/commons_lang",),
+    "org.apache.tika:tika-parser-pdf-module": ("apache/tika",),
+    "com.github.java-json-tools:json-patch": ("java-json-tools/json-patch",),
+    "org.apache.commons:commons-csv": (),
+    "org.jboss.logging:jboss-logging": (),
+    "org.postgresql:postgresql": ("postgresql/postgresql_jdbc_driver", "pgjdbc/pgjdbc"),
+}.items():
+    assert names_of(package, products) == expected, package
+assert all("/" in name for names_ in EXCEPTIONS.values() for name in names_)
+assert [comparable(v) for v in ("2.4.1-acme", "7.74.1.Final", "6.4-sp1", "", "unknown")] == ["2.4.1", "7.74.1", "6.4-sp1", "?", "?"]
+
 # Report: text is escaped, a CVE in two products counts once, CVEs are sorted by score
 day = datetime.date(2026, 1, 5)
-item = {"name": "<b>x", "installed": "1", "fixed_in": None, "where": "a:1", "risk": "r", "recommendation": "d"}
-found = {"project": "P", "not_checked": [], "summary": ["<script>"], "products": [
-    {**item, "cves": ["CVE-2026-1111", "CVE-2026-2222"]},
-    {**item, "cves": ["CVE-2026-2222", {"id": "GHSA-aaaa-bbbb-cccc", "score": None}]}]}
+item = {"name": "<b>x", "installed": "1", "fixed_in": None, "where": "a:1", "risk": "r", "recommendation": "d", "unclear": [], "not_used": []}
+found = {"project": "P", "not_checked": [], "excluded": [], "summary": ["<script>"], "products": [
+    {**item, "used": ["CVE-2026-1111", "CVE-2026-2222"]},
+    {**item, "used": [], "not_used": ["CVE-2026-2222", {"id": "GHSA-aaaa-bbbb-cccc", "score": None}]}]}
 page = build(found, day, "https://cve.example", "me", find_score={"CVE-2026-1111": 5.0, "CVE-2026-2222": 9.8}.get)
 assert "3 CVEs</span> found. <span class=hl>1 critical" in page and "5 January 2026" in page
+assert "<span class=hl>2</span> used here, <span class=hl>1</span> not used here." in page  # used once is used
 assert "<script>" not in page and "&lt;b&gt;x" in page and "no full fix yet" in page
 assert page.index("CVE-2026-2222") < page.index("CVE-2026-1111")
 assert 'href="https://cve.example/cve/CVE-2026-1111"' in page and "github.com/advisories/GHSA-aaaa-bbbb-cccc" in page
 assert "No CVEs</span> found.</p>" in build({**found, "products": []}, day, "https://cve.example", "me")
 assert css_string('a"} </style>') == '"a\\22 \\7d  \\3c \\2f style\\3e "'
 try:
-    build({**found, "products": [{**item, "cves": ["CVE-x"]}]}, day, "", "", find_score={}.get)
+    build({**found, "products": [{**item, "used": ["CVE-x"]}]}, day, "", "", find_score={}.get)
 except SystemExit:
     pass
 else:
@@ -78,6 +99,19 @@ for name in names():
     assert ("https://app.opencve.io/cve/CVE-2026-1111" in page) == (not own), name
     assert ("<img" in page) == (name != "blank"), name
 assert not list(TEMPLATES.rglob("*otham*"))
+
+# No CVE disappears: not from the scan, and not since the previous report
+with tempfile.TemporaryDirectory() as folder:
+    assert latest(pathlib.Path(folder)) is None
+    pathlib.Path(folder, "a.json").write_text(json.dumps({"decide": ["CVE-2026-1111", "CVE-2026-3333"]}))
+    assert forgotten(found, folder, None) == ["CVE-2026-3333"]
+    judged = {**found, "excluded": [{"reason": "another product", "cves": ["CVE-2026-3333"]}]}
+    assert forgotten(judged, folder, None) == []
+    assert forgotten({**judged, "products": []}, folder, found) == ["CVE-2026-1111", "CVE-2026-2222", "GHSA-aaaa-bbbb-cccc"]
+    before = {**found, "date": "1 January 2026", "products": [{**item, "name": "old", "used": ["CVE-2026-3333", "CVE-2026-1111"]}]}
+    assert changes(judged, before) == [("Added", "<b>x", ["CVE-2026-2222", "GHSA-aaaa-bbbb-cccc"]), ("Removed", "another product", ["CVE-2026-3333"])]
+    page = build(judged, day, "https://cve.example", "me", previous=before, find_score=lambda _: 5.0)
+    assert "Changes since 1 January 2026" in page and "Removed (1)" in page and "Changes since" not in build(judged, day, "", "", find_score=lambda _: 5.0)
 
 # The report never shows up in Git, and never overwrites an earlier one
 with tempfile.TemporaryDirectory() as folder:

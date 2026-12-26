@@ -37,6 +37,8 @@ li b { font-weight: 500; margin-left: auto; padding-right: 4mm }
 
 .end { break-inside: avoid; padding-top: 10mm }
 .end h2 { margin-bottom: 5mm }
+.changes { padding-top: 10mm }
+.changes h2 { margin-bottom: 5mm }
 table { border-collapse: collapse; width: 100% }
 th { text-align: left; padding: 0 8pt 5pt 0; border-bottom: 1px solid var(--ink) }
 td { padding: 6pt 8pt 6pt 0; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere }

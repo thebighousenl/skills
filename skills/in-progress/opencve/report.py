@@ -11,12 +11,14 @@ A template is a folder in templates/ with a report.css and optionally a cover.pn
 Stops when a CVE from the scan folder or from the previous report is nowhere in the findings.
 --clean leaves the previous report out of the check and the PDF, and prints the differences with it afterwards.
 
-findings.json (lists may be empty, "fixed_in" may be null, a CVE goes in one list per product):
+Also stops when the scan says that a version is affected, and the CVE is under not_checked, or excluded without "proof".
+
+findings.json, or a folder with several of them, which are joined and sorted by urgency (lists may be empty, "fixed_in" may be null, a CVE goes in one list per product):
   {"project": "name",
    "products": [{"name": "", "installed": "", "fixed_in": "", "where": "file:line", "risk": "",
                  "recommendation": "", "used": ["CVE-2026-1"], "unclear": [], "not_used": [{"id": "GHSA-...", "score": 7.5}]}],
    "not_checked": [{"what": "", "reason": "", "helps": "", "cves": ["CVE-2026-2"]}],     "cves" is optional
-   "excluded": [{"reason": "", "cves": ["CVE-2026-3"]}],
+   "excluded": [{"reason": "", "cves": ["CVE-2026-3"], "proof": "the file you checked, and what it shows"}],
    "summary": ["paragraph"]}
 """
 import collections
@@ -68,6 +70,34 @@ def placed(findings):
     for product in findings["products"]:
         places.update({number(entry): ("found", product["name"]) for use in USE for entry in product[use]})
     return places
+
+
+def load(path):
+    """Findings from a file, or joined from every file in a folder. Only one of those has project and summary."""
+    path = pathlib.Path(path)
+    if path.is_file():
+        return json.loads(path.read_text())
+    joined = {"products": [], "not_checked": [], "excluded": []}
+    for file in sorted(path.glob("*.json")):
+        part = json.loads(file.read_text())
+        for name in ("products", "not_checked", "excluded"):
+            joined[name] += part.pop(name, [])
+        joined.update(part)
+    return joined
+
+
+def urgency(product, find_score):
+    """Highest score in use, then unclear, then not used: the sort key for joined findings."""
+    return [max([resolve(entry, find_score)[1] or 0 for entry in product[use]], default=-1) for use in USE]
+
+
+def contradicted(findings, folder):
+    """CVEs that the scan calls affected, and that the findings put aside without proof."""
+    affected = {cve_id for file in pathlib.Path(folder).glob("*.json") for cve_id in json.loads(file.read_text()).get("affected", [])}
+    aside = {number(entry) for kind in ("excluded", "not_checked") for row in findings[kind]
+             if kind == "not_checked" or not (row.get("proof") or "").strip() for entry in row.get("cves", [])}
+    listed = {cve_id for cve_id, (kind, _) in placed(findings).items() if kind == "found"}
+    return sorted((affected & aside) - listed)
 
 
 def forgotten(findings, folder, previous):
@@ -299,7 +329,7 @@ def main():
         sys.exit(f"error: no template {template!r}. Choose one of: {', '.join(names())}")
     if not URL_FILE.exists():
         sys.exit(f"error: put the URL of the OpenCVE instance in {URL_FILE}")
-    findings = json.loads(pathlib.Path(source_file).read_text())
+    findings = load(source_file)
     footer = FOOTER_FILE.read_text().strip() if FOOTER_FILE.exists() else ""
     date = datetime.date.today()
     if not any(pathlib.Path(scans).glob("*.json")):
@@ -311,6 +341,11 @@ def main():
         missing = forgotten(findings, scans, previous)
         if missing:
             sys.exit(f"error: {len(missing)} CVEs from the scan or the previous report are not in the findings: {' '.join(missing)}")
+        wrong = contradicted(findings, scans)
+        if wrong:
+            sys.exit(f"error: the scan says these versions are affected, so list them under a product, or exclude them with proof: {' '.join(wrong)}")
+        if pathlib.Path(source_file).is_dir():
+            findings["products"].sort(key=lambda product: urgency(product, lookup), reverse=True)
         page = build(findings, date, URL_FILE.read_text().strip().rstrip("/"), footer, template, previous)
     except KeyError as error:
         sys.exit(f"error: {error} is missing in {source_file}")

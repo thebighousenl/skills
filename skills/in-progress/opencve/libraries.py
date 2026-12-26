@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Every library in a codebase, checked against Trivy's local database and OpenCVE. Sends no package names out.
 
-  libraries.py <folder> <repo or built .war/.jar>...    writes libraries.txt and libraries.json to the folder
+  libraries.py <folder> <repo or built .war/.jar>...    writes libraries.json and one libraries-<part>.txt per part
 
 The same input always checks the same libraries: a rule finds the OpenCVE names, not a person or a model.
 libraries.json next to this file holds the exceptions: names that the rule cannot find, or [] for none.
@@ -20,11 +20,10 @@ import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 
 sys.dont_write_bytecode = True
-from opencve import CACHE, WORKERS, Client, find, group, lines, score, version_key, withdrawn, write
+from opencve import CACHE, WORKERS, Client, find, group, lines, plain, score, version_key, withdrawn, write
 
 EXCEPTIONS = json.loads(pathlib.Path(__file__).resolve().with_name("libraries.json").read_text())
 GENERIC = set("com org net io co de nl ch info dev eu fr uk me us github gitlab java javax jakarta".split())
-plain = lambda text: re.sub(r"[^a-z0-9]", "", text.lower())
 
 
 def vendor_of(package):
@@ -109,12 +108,13 @@ def main():
         # A built file has the versions that ship. Trivy can only estimate them from a pom.xml.
         results = [(path, result) for path, result in results if result.get("Type") != "pom"]
     packages, hits = collections.defaultdict(set), {}
-    dev = collections.defaultdict(lambda: True)
+    dev, kind = collections.defaultdict(lambda: True), {}
     for path, result in results:
         where = result["Target"] if pathlib.Path(path).is_dir() else pathlib.Path(path).name
         for package in result.get("Packages") or []:
             key = package["Name"], package.get("Version", "")
             packages[key].add(where)
+            kind[key] = "java" if ":" in key[0] else re.sub(r"\W", "", result.get("Type") or "other")
             dev[key] &= bool(package.get("Dev"))
         for hit in result.get("Vulnerabilities") or []:
             hits[hit["VulnerabilityID"], hit["PkgName"], hit["InstalledVersion"]] = hit.get("FixedVersion") or "none"
@@ -132,34 +132,42 @@ def main():
         found = dict(zip(wanted, outer.map(lambda names: find(client, pool, names), wanted)))
         ids = sorted({cve_id for cve_id, *_ in hits if cve_id.startswith("CVE")})
         known = dict(zip(ids, pool.map(client.known, ids)))
+        hit_ids = {cve_id for cve_id, *_ in hits}
+        judged = {}
+        for names, versions in sorted(wanted.items()):
+            for version, labels in sorted(versions.items()):
+                cves = [cve for cve in found[names] if cve["cve_id"] not in hit_ids]
+                judged[names, version] = group(client, pool, version, names, cves, {label.split(" ")[0] for label in labels})
     gone = {cve_id for cve_id, cve in known.items() if cve and withdrawn(cve)}
-    text, decide = ["# Trivy: these versions are affected"], set()
+    text, decide, affected = collections.defaultdict(list), set(), set()
     for (cve_id, name, version), fixed in sorted(hits.items(), key=lambda h: (h[0][1], h[0][2], h[0][0])):
         if cve_id in gone:
             continue
-        decide.add(cve_id)
+        affected.add(cve_id)
         cve = known.get(cve_id) or {}
         about = " ".join((cve.get("description") or "").split())[:300]
-        text.append(
-            f"affected {cve_id} {name} {version}{' dev' if dev[name, version] else ''} cvss={(score(cve) if cve else None) or '-'} "
+        part = kind[name, version] + ("-dev" if dev[name, version] else "")
+        text[part].append(
+            f"affected {cve_id} {name} {version} cvss={(score(cve) if cve else None) or '-'} "
             f"fixed={fixed} in {', '.join(sorted(packages[name, version]))} | {about}"
         )
-    text.append("\n# OpenCVE: CVEs that Trivy does not have")
-    seen = set(decide)
-    for names, versions in sorted(wanted.items()):
-        for version, labels in sorted(versions.items()):
-            groups = group(version, names, [cve for cve in found[names] if cve["cve_id"] not in seen])
-            new = list(lines(groups))
-            if new:
-                text += [f"## {' '.join(names)} {version}: {', '.join(sorted(labels)[:6])}", *new]
-            if version != "?":
-                decide |= {cve["cve_id"] for k in ("affected", "unknown") for cve, _ in groups[k]}
+    decide |= affected
+    for (names, version), groups in judged.items():
+        new = list(lines(groups))
+        if new:
+            text["java"] += [f"## {' '.join(names)} {version}: {', '.join(sorted(wanted[names][version])[:6])}", *new]
+        if version != "?":
+            affected |= {cve["cve_id"] for cve, _ in groups["affected"]}
+            decide |= {cve["cve_id"] for k in ("affected", "unknown") for cve, _ in groups[k]}
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / "libraries.txt").write_text("\n".join(text) + "\n")
-    write(folder / "libraries.json", {"scan": "libraries", "decide": sorted(decide)})
+    for part, rows in text.items():
+        (folder / f"libraries-{part}.txt").write_text("\n".join(rows) + "\n")
+    write(folder / "libraries.json", {"scan": "libraries", "decide": sorted(decide), "affected": sorted(affected)})
     named = {label for versions in wanted.values() for labels in versions.values() for label in labels}
     print(f"{len(packages)} libraries checked with Trivy, {len(named)} of them also with OpenCVE")
-    print(f"{len(decide)} CVEs need a decision, {len(gone)} withdrawn CVEs left out: read {folder / 'libraries.txt'}")
+    print(f"{len(decide)} CVEs need a decision, {len(gone)} withdrawn CVEs left out")
+    for part, rows in sorted(text.items()):
+        print(f"read {folder / f'libraries-{part}.txt'}: {sum(not row.startswith('##') for row in rows)} lines")
 
 
 if __name__ == "__main__":

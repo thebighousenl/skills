@@ -10,8 +10,8 @@ import tempfile
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent / "skills/in-progress/opencve"))
 from libraries import EXCEPTIONS, comparable, names_of
-from opencve import compare, judge, version_key, withdrawn
-from report import TEMPLATES, build, changes, css_string, destination, differences, forgotten, latest, names
+from opencve import compare, judge, judge_record, version_key, withdrawn
+from report import TEMPLATES, build, changes, contradicted, css_string, destination, differences, forgotten, latest, load, names
 
 for low, high in [("1.9", "1.10"), ("1.0-rc1", "1.0"), ("1.0-beta2", "1.0-rc1"), ("1.0.2", "1.0.2k"), ("9.6", "9.6p1"), ("2.0.0-rc.1", "2.0.1")]:
     assert compare(low, high) < 0 < compare(high, low), (low, high)
@@ -50,6 +50,26 @@ assert verdict("2.1", config(vulnerable=False)) == "unknown"
 assert verdict("2.1", config("acme:app:-:*")) == "unknown"
 assert verdict("2.1", config(versionEndExcluding="r2024-winter")) == "unknown"
 assert judge("1.0", ["node/node.js"], config(r"node:node\.js:*:*"))[0] == "affected"
+
+# The official CVE record, for a CVE without a usable range in OpenCVE
+def record(version, versions, packages=(), default="unaffected", **entry):
+    entry = {"vendor": "acme", "product": "app", "defaultStatus": default, "versions": versions, **entry}
+    other = {"vendor": "Red Hat", "product": "RHEL", "packageName": "app-core", "defaultStatus": "affected", "versions": []}
+    return judge_record(version, ["acme/app"], packages, {"containers": {"cna": {"affected": [entry]}, "adp": [{"affected": [other]}]}})[0]
+
+
+bad = lambda version, **bounds: {"version": version, "status": "affected", **bounds}
+assert record("2.18.11", [bad("2.10.0", lessThan="2.18.12"), {"version": "2.18.12", "status": "unaffected"}]) == "affected"
+assert record("2.18.12", [bad("2.10.0", lessThan="2.18.12")]) == "not affected"
+assert record("4.9", [bad("4.0", lessThan="4.*")]) == record("1.0", [bad("0", lessThan="*")]) == "affected"
+assert record("5.0", [bad("4.0", lessThan="4.*")]) == "not affected"
+assert record("2.5", [bad(">= 2.0, < 3.1")]) == record("5.1.40", [bad("5.1.41 and earlier")]) == "affected"
+assert record("20.11.1", [bad("20.19.6", lessThanOrEqual="20.19.6")]) == record("4.7.2", [bad("4.13.0")]) == "unknown"
+assert record("20.11.1", [bad("22.1.0")]) == "not affected"
+assert record("1.0", [bad("n/a")]) == record("1.0", []) == record("1.0", [bad("1.0")], product="other") == "unknown"
+core = {"com.acme:app-core-jakarta"}
+assert record("1.5", [bad("1.0", lessThan="2.0")], core, packageName="com.acme:app-core") == "affected"
+assert record("1.5", [bad("1.0", lessThan="2.0")], core, packageName="com.acme:app-server") == "unknown"  # not installed
 
 for text in ("This CVE ID has been rejected or withdrawn by its CVE Numbering Authority.", "Rejected reason: duplicate", "** REJECT ** Do not use", "This Record was REJECTED after determining it is not in compliance"):
     assert withdrawn({"description": text}), text
@@ -122,6 +142,18 @@ with tempfile.TemporaryDirectory() as folder:
         "  absent -> not_used (1): GHSA-aaaa-bbbb-cccc", "  absent -> used (1): CVE-2026-2222", "  used -> excluded (1): CVE-2026-3333"]
     page = build(judged, day, "https://cve.example", "me", previous=before, find_score=lambda _: 5.0)
     assert "Changes since 1 January 2026" in page and "Removed (1)" in page and "Changes since" not in build(judged, day, "", "", find_score=lambda _: 5.0)
+
+# An affected CVE is only put aside with proof, and the parts of the sub-agents are joined
+with tempfile.TemporaryDirectory() as folder:
+    pathlib.Path(folder, "scan.json").write_text(json.dumps({"decide": [], "affected": ["CVE-2026-1111", "CVE-2026-3333", "CVE-2026-4444"]}))
+    aside = {**found, "excluded": [{"reason": "r", "cves": ["CVE-2026-3333"]}], "not_checked": [{"reason": "r", "cves": ["CVE-2026-1111", "CVE-2026-4444"]}]}
+    assert contradicted(aside, folder) == ["CVE-2026-3333", "CVE-2026-4444"]
+    aside["excluded"][0]["proof"] = "app.jar has no such module"
+    assert contradicted(aside, folder) == ["CVE-2026-4444"]
+with tempfile.TemporaryDirectory() as folder:
+    for name, part in {"java": {"products": [item], "excluded": [1]}, "npm": {"products": [item]}, "main": {"project": "P", "summary": ["s"]}}.items():
+        pathlib.Path(folder, f"{name}.json").write_text(json.dumps(part))
+    assert load(folder) == {"products": [item, item], "excluded": [1], "not_checked": [], "project": "P", "summary": ["s"]}
 
 # The report never shows up in Git, and never overwrites an earlier one
 with tempfile.TemporaryDirectory() as folder:

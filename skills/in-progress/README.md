@@ -13,3 +13,7 @@ Drafts I am trying out. Linked, so I can use them. They move to `engineering/` o
 ## Debugging
 
 - **[diagnosing-bugs](./diagnosing-bugs/SKILL.md)**: Diagnosis loop for hard bugs and performance regressions: build a tight red-capable feedback loop first, then reproduce, hypothesise, instrument, fix with a regression test, and clean up. Standalone. Model-invoked.
+
+## Security
+
+- **[opencve](./opencve/SKILL.md)**: `/opencve` makes a PDF report of the CVEs in my OpenCVE instance that affect the versions in this codebase. It changes nothing in OpenCVE or the code, and keeps the report out of Git. User-invoked.
